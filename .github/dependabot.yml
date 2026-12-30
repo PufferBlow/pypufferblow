@@ -25,6 +25,12 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      # Major bumps may break things, so they arrive together in their own pull request, separate from
+      # the routine minor/patch group above.
+      python-major:
+        applies-to: version-updates
+        update-types:
+          - "major"
       python-security:
         applies-to: security-updates
         patterns:
