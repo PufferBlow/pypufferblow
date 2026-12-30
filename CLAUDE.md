@@ -19,9 +19,9 @@ poetry run pytest tests/test_02_users_object.py            # run a single test f
 poetry run pytest tests/test_02_users_object.py::test_name # run a single test
 ```
 
-There is no configured linter/formatter (no ruff/flake8/black/mypy config in `pyproject.toml`) and no CI workflow that runs tests — the only GitHub Actions workflow (`.github/workflows/sphinx-docs.yaml`) builds and publishes Sphinx docs to `gh-pages` on push to `main`/`docs`. Don't assume a `ci.yml` exists even though the README badge references one.
+There is no configured linter/formatter (no ruff/flake8/black/mypy config in `pyproject.toml`) and no CI workflow at all: `.github/` only holds `dependabot.yml`. Docs are no longer published automatically.
 
-Docs are built with Sphinx from `docs/` (`docs/conf.py`, `.rst` sources per module under `docs/` and `docs/tests/`). `scripts/docs.py` and `devtools/cond-envs/docs_env.yaml` support the docs build (conda env used in CI).
+Docs are built with Sphinx from `docs/` (`docs/conf.py`, `.rst` sources per module under `docs/` and `docs/tests/`). `scripts/docs.py` and `devtools/cond-envs/docs_env.yaml` support the docs build (build them locally).
 
 Tests use `pytest` with `monkeypatch` to stub out `requests.get/post/put/delete` — there is no live server or Docker Compose dependency for running tests. See `tests/conftest.py`.
 
@@ -29,7 +29,7 @@ Tests use `pytest` with `monkeypatch` to stub out `requests.get/post/put/delete`
 
 ### Facade pattern around `Client`
 
-`pypufferblow/client.py` defines `Client`, the single entry point. Each API surface (`users`, `channels`, `storage`, `system`, `admin`, `decentralized_auth`, `federation`, `websocket`) is exposed as a method that, when called, **replaces itself on the instance with the constructed object** (e.g. `self.users()` builds a `Users` instance and reassigns `self.users = <that instance>`). This is why usage looks like `client.users.sign_in()` even though `users` started life as a bound method — calling `Client.__init__` already triggers `self.users()` once. Most other facades (`channels`, `storage`, `admin`, `websocket`, `federation`, `decentralized_auth`) require `users.sign_in()`/`sign_up()` to have happened first and raise a plain `Exception` or `FaildToInitChannels` if not.
+`pypufferblow/client.py` defines `Client`, the single entry point. Each API surface (`users`, `channels`, `storage`, `system`, `admin`, `decentralized_auth`, `calls`, `access`, `federation`, `websocket`, `realtime`) is exposed as a method that, when called, **replaces itself on the instance with the constructed object** (e.g. `self.users()` builds a `Users` instance and reassigns `self.users = <that instance>`). This is why usage looks like `client.users.sign_in()` even though `users` started life as a bound method — calling `Client.__init__` already triggers `self.users()` once. Most other facades (`channels`, `storage`, `admin`, `websocket`, `realtime`, `calls`, `access`, `federation`, `decentralized_auth`) require `users.sign_in()`/`sign_up()` to have happened first and raise a plain `Exception` or `FaildToInitChannels` if not.
 
 ### Routes are data, assigned dynamically
 

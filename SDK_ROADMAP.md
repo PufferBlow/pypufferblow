@@ -13,27 +13,30 @@ several other features want to surface it).
 ## Status
 
 Today the SDK wraps signup/signin, profile + appearance,
-channels + members, message send + load + delete + read marks,
-storage uploads, system telemetry, admin (IP blocking +
-background tasks), decentralized auth, federation
-(follow / federated DMs), and the WebSocket transport (with
-auto-reconnect). The bot framework supports commands, listeners,
+channels + members (plus categories and pins), message send + load +
+delete + read marks, storage uploads, system telemetry, admin (IP
+blocking + background tasks), decentralized auth, federation
+(follow / federated DMs), joining servers (`client.access()`), 1:1
+call signalling and identity keys (`client.calls`), the legacy
+WebSocket transport (with auto-reconnect), and the newer
+`ProtocolClient` / `client.realtime()` transport (`protocol.py`,
+`realtime.py`). The bot framework supports commands, listeners,
 groups, and lifecycle hooks.
 
 Notable gaps relative to the server:
 
 | Area                       | Server  | SDK         |
 |----------------------------|---------|-------------|
-| Message reactions          | ✅      | ❌ missing  |
+| Message reactions          | ✅      | ⚠️ realtime transport only (`add_reaction` / `remove_reaction`, `message_reaction_*` events); no REST helper, none on the bot framework |
 | LQIP-aware media           | ✅      | ❌ missing  |
 | Banner retrieval           | ✅      | ⚠️ upload-only |
-| Message / channel search   | ✅      | ❌ missing  |
+| Message / channel search   | ✅      | ❌ missing (`get_server_logs(search=…)` is log filtering, not message search) |
 | Voice (v2)                 | ✅      | ❌ missing  |
 | Moderation (ban / timeout) | ✅      | ❌ missing  |
 | Role + privilege management| ✅      | ❌ missing  |
 | Webhooks / RPC bridges     | ⚠️ none | n/a         |
 | Rate-limit (`Retry-After`) | ✅      | ⚠️ no global handler |
-| Local DM channels          | ✅      | ❌ missing  |
+| Local DM channels          | ✅      | ❌ missing (federated DMs and 1:1 call signalling exist) |
 
 The rest of this doc lays out a sequenced plan for closing the
 gaps in priority order.
