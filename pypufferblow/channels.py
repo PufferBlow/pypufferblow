@@ -41,6 +41,14 @@ from pypufferblow.models.message_model import MessageModel
 PRIVATE_CHANNEL: int = 0x001
 PUBLIC_CHANNEL: int = 0x002
 
+def _detail(response) -> str:
+    """The server's error detail as text; an error body without one (or without JSON) gives an empty string."""
+    try:
+        return str(response.json().get("detail") or "")
+    except ValueError:
+        return ""
+
+
 class Channels:
     """
     The underline class for managing the channels routes.
@@ -381,15 +389,13 @@ class Channels:
         if response.status_code == 403:
             raise NotAnAdminOrServerOwner("Operation not permitted. You are not an admin or a server owner.")
         elif response.status_code == 404:
-            if user_id in response.json().get("detail"):
+            if user_id in _detail(response):
                 raise UserNotFound(f"The provided user id '{user_id}' does not exist.")
-            elif channel_id in response.json().get("detail"):
+            elif channel_id in _detail(response):
                 raise ChannelNotFound(f"The provided channel id '{channel_id}' does not exist.")
         elif response.status_code == 400:
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formated")
         
-        if "is not private" in response.json().get("detail"):
-            pass
         
     def remove_user(self, channel_id: str, user_id: str) -> None:
         """
@@ -424,20 +430,19 @@ class Channels:
         )
         
         if response.status_code == 403:
-            if "server owner" in response.json().get("detail") or "user is admin":
+            detail = str(response.json().get("detail") or "")
+            if "server owner" in detail or "user is admin" in detail:
                 raise FaildToRemoveUserFromChannelUserIsAdmin("Operation not permitted. The user is an admin or a server owner.")
             else:
                 raise NotAnAdminOrServerOwner("Operation not permitted. You are not an admin or a server owner.")
         elif response.status_code == 404:
-            if user_id in response.json().get("detail"):
+            if user_id in _detail(response):
                 raise UserNotFound(f"The provided user id '{user_id}' does not exist.")
-            elif channel_id in response.json().get("detail"):
+            elif channel_id in _detail(response):
                 raise ChannelNotFound(f"The provided channel id '{channel_id}' does not exist.")
         elif response.status_code == 400:
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formated")
         
-        if "is not private" in response.json().get("detail"):
-            pass
     
     def load_messages(self, channel_id: str) -> list[MessageModel]:
         """
@@ -474,7 +479,7 @@ class Channels:
         if response.status_code == 404:
             raise ChannelNotFound(f"The provided channel id '{channel_id}' does not exist.")
         elif response.status_code == 400:
-            if "messages_per_page" in response.json().get("detail"):
+            if "messages_per_page" in _detail(response):
                 raise ExceededMaxMessagesPerPage("The number of messages per page exceeds the maximum limit.")
             else:
                 raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formated")
@@ -601,18 +606,22 @@ class Channels:
         }
 
         # Prepare multipart form data if attachments are provided
-        files = {}
-        if attachments:
-            for file_path in attachments:
+        # One ("attachments", file) entry per file: the server reads a list under that one field name.
+        files: list[tuple[str, tuple]] = []
+        try:
+            for file_path in attachments or []:
                 if not isinstance(file_path, str):
                     raise ValueError(f"All attachments must be file paths (strings), got {type(file_path)}")
-
                 try:
-                    files['attachments'] = (file_path.split('/')[-1], open(file_path, 'rb'))
+                    files.append(("attachments", (file_path.split('/')[-1], open(file_path, 'rb'))))
                 except FileNotFoundError:
                     raise FileNotFoundError(f"Attachment file not found: {file_path}")
                 except IOError as e:
                     raise IOError(f"Error reading attachment file {file_path}: {e}")
+        except BaseException:
+            for _, value in files:
+                value[1].close()
+            raise
 
         try:
             response = requests.post(
@@ -622,7 +631,7 @@ class Channels:
             )
 
             if response.status_code == 400:
-                if "the message is too long" in response.json().get("detail"):
+                if "the message is too long" in _detail(response):
                     raise MessageIsTooLong("The message is too long")
                 else:
                     raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formatted")
@@ -633,9 +642,9 @@ class Channels:
             if response.status_code != 201:
                 try:
                     error_detail = response.json().get("detail", "Unknown error")
-                    raise Exception(f"Failed to send message: {error_detail}")
-                except:
-                    raise Exception(f"Failed to send message: HTTP {response.status_code}")
+                except ValueError:
+                    raise Exception(f"Failed to send message: HTTP {response.status_code}") from None
+                raise Exception(f"Failed to send message: {error_detail}")
             self.logger.debug(
                 "Sent message channel_id=%s instance=%s length=%s",
                 channel_id,
@@ -645,7 +654,7 @@ class Channels:
 
         finally:
             # Close file handles
-            for key, value in files.items():
+            for _, value in files:
                 if hasattr(value[1], 'close'):
                     value[1].close()
 
@@ -696,7 +705,7 @@ class Channels:
         if response.status_code == 400:
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formated")
         elif response.status_code == 404:
-            if "message_id" in response.json().get("detail"):
+            if "message_id" in _detail(response):
                 raise MessageNotFound(f"The provided message id '{message_id}' does not exists.")
             else:
                 raise ChannelNotFound(f"The provided channel id '{channel_id}' does not exists.")
