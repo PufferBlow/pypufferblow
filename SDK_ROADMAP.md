@@ -31,7 +31,7 @@ Notable gaps relative to the server:
 | LQIP-aware media           | ✅      | ❌ missing  |
 | Banner retrieval           | ✅      | ⚠️ upload-only |
 | Message / channel search   | ✅      | ❌ missing (`get_server_logs(search=…)` is log filtering, not message search) |
-| Voice (v2)                 | ✅      | ❌ missing  |
+| Voice                 | ✅      | ❌ missing  |
 | Moderation (ban / timeout) | ✅      | ❌ missing  |
 | Role + privilege management| ✅      | ❌ missing  |
 | Webhooks / RPC bridges     | ⚠️ none | n/a         |
@@ -259,21 +259,21 @@ privilege is absent.
 **Estimated effort**: 2 days including the `requires_privilege`
 decorator and profile-cache plumbing.
 
-### 6. Voice (v2)
+### 6. Voice
 
 **Why it matters.** Voice is shipping on the server, and any
 "join my voice channel" bot or AFK-detector wants the v2
 endpoints. The SDK is currently silent on voice entirely.
 
-**Server endpoints** (under `/api/v2/voice/*`):
+**Server endpoints** (under `/api/v1/voice/*`):
 
-- `POST /api/v2/voice/sessions`              — provision
-- `POST /api/v2/voice/sessions/{id}/join`    — accept invite, get SFU credentials
-- `POST /api/v2/voice/sessions/{id}/leave`
-- `GET  /api/v2/voice/sessions/{id}/state`   — participants + media quality
-- `POST /api/v2/voice/sessions/{id}/mute`
-- `POST /api/v2/voice/sessions/{id}/deafen`
-- `POST /api/v2/voice/sessions/{id}/quality` — bitrate / codec hints
+- `POST /api/v1/voice/sessions`              — provision
+- `POST /api/v1/voice/sessions/{id}/join`    — accept invite, get SFU credentials
+- `POST /api/v1/voice/sessions/{id}/leave`
+- `GET  /api/v1/voice/sessions/{id}/state`   — participants + media quality
+- `POST /api/v1/voice/sessions/{id}/mute`
+- `POST /api/v1/voice/sessions/{id}/deafen`
+- `POST /api/v1/voice/sessions/{id}/quality` — bitrate / codec hints
 
 **SDK proposal**: a thin wrapper that issues + tears down voice
 sessions and surfaces participant state. **Out of scope**:
