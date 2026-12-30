@@ -9,12 +9,6 @@
 
 **The official Python SDK and bot framework for Pufferblow.**
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![PyPI](https://img.shields.io/pypi/v/pypufferblow?style=flat-square&color=blue)](https://pypi.org/project/pypufferblow/)
-[![PyPI Downloads](https://img.shields.io/pypi/dm/pypufferblow?style=flat-square)](https://pypi.org/project/pypufferblow/)
-[![GitHub Stars](https://img.shields.io/github/stars/PufferBlow/pypufferblow?style=flat-square&color=yellow)](https://github.com/PufferBlow/pypufferblow/stargazers)
-
 </div>
 
 ---
