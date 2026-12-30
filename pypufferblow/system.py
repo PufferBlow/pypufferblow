@@ -285,6 +285,8 @@ class System:
 
         if response.status_code == 400:
             raise BadAuthToken("Invalid auth token")
+        elif response.status_code != 200:
+            raise ServerError("Failed to fetch instance statistics")
 
         return response.json().get("statistics", {})
 
@@ -379,6 +381,8 @@ class System:
 
         if response.status_code == 400:
             raise BadAuthToken("Invalid auth token")
+        elif response.status_code != 200:
+            raise ServerError("Failed to fetch recent activity")
 
         return response.json().get("activities", [])
 
@@ -489,7 +493,7 @@ class System:
 
         except IOError as e:
             logger.error(f"System upload_server_avatar failed: could not open file '{avatar_file_path}': {str(e)}")
-            raise Exception(f"Could not open file: {avatar_file_path}")
+            raise FileNotFoundError(f"Could not open file: {avatar_file_path}") from e
 
         if response.status_code == 400:
             logger.warning("System upload_server_avatar failed: invalid auth token (400)")
@@ -580,8 +584,7 @@ class System:
             json=payload
         )
 
-        if response.status_code == 400:
-            raise BadAuthToken("Invalid auth token")
+        self._raise_for_chart_status(response)
 
         return response.json().get("chart_data", {})
 
@@ -604,8 +607,7 @@ class System:
             json=payload
         )
 
-        if response.status_code == 400:
-            raise BadAuthToken("Invalid auth token")
+        self._raise_for_chart_status(response)
 
         return response.json().get("chart_data", {})
 
@@ -628,8 +630,7 @@ class System:
             json=payload
         )
 
-        if response.status_code == 400:
-            raise BadAuthToken("Invalid auth token")
+        self._raise_for_chart_status(response)
 
         return response.json().get("chart_data", {})
 
@@ -652,8 +653,7 @@ class System:
             json=payload
         )
 
-        if response.status_code == 400:
-            raise BadAuthToken("Invalid auth token")
+        self._raise_for_chart_status(response)
 
         return response.json().get("chart_data", {})
 
@@ -671,10 +671,19 @@ class System:
             json=payload
         )
 
-        if response.status_code == 400:
-            raise BadAuthToken("Invalid auth token")
+        self._raise_for_chart_status(response)
 
         return response.json().get("chart_data", {})
+
+    @staticmethod
+    def _raise_for_chart_status(response) -> None:
+        """Map a chart reply's status to the SDK's exceptions, so a refusal is never returned as empty data."""
+        if response.status_code == 400:
+            raise BadAuthToken("Invalid auth token")
+        elif response.status_code == 403:
+            raise NotAnAdminOrServerOwner("Access forbidden. Only administrators can read chart data.")
+        elif response.status_code != 200:
+            raise ServerError(f"Failed to fetch chart data (HTTP {response.status_code})")
 
     def _has_required_permissions(self) -> bool:
         """

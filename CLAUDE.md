@@ -61,6 +61,6 @@ Nearly every network-calling method has a sync version (using `requests`) and an
 
 ## Conventions worth matching
 
-- Tests are grouped by area under `tests/` (`client/`, `users/`, `channels/`, `federation/`, `calls/`, `bot/`, `storage/`, `access/`, `admin/`, `decentralized_auth/`, `realtime/`). Put a new test in the folder for the module it covers. There are no `__init__.py` files, so test file names must be unique across folders. `tests/fixtures/` holds shared protocol fixtures.
+- Tests are grouped by area under `tests/` (`client/`, `users/`, `channels/`, `federation/`, `calls/`, `bot/`, `storage/`, `access/`, `admin/`, `decentralized_auth/`, `system/`, `realtime/`). Put a new test in the folder for the module it covers. There are no `__init__.py` files, so test file names must be unique across folders. `tests/fixtures/` holds shared protocol fixtures.
 - Route endpoint paths and HTTP methods are the contract with the server; don't change an existing `Route` entry without confirming the server-side route actually matches (there is no server code in this repo to check against — check `SDK_ROADMAP.md` or ask).
 - `instance=` is the preferred way to configure `ClientOptions`/`BotOptions` for anything beyond local dev; `host=`/`port=` is legacy/local-dev compatibility, not the primary path for new examples or docs.
