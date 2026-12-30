@@ -15,8 +15,8 @@ Dependency management is via **Poetry** (`pyproject.toml` + `poetry.lock`). Ther
 ```bash
 poetry install              # install dependencies (Python >= 3.11 required)
 poetry run pytest           # run the full test suite
-poetry run pytest tests/test_02_users_object.py            # run a single test file
-poetry run pytest tests/test_02_users_object.py::test_name # run a single test
+poetry run pytest tests/users/test_users_object.py            # run a single test file
+poetry run pytest tests/users/test_users_object.py::test_name # run a single test
 ```
 
 There is no configured linter/formatter (no ruff/flake8/black/mypy config in `pyproject.toml`) and no CI workflow at all: `.github/` only holds `dependabot.yml`. Docs are no longer published automatically.
@@ -61,6 +61,6 @@ Nearly every network-calling method has a sync version (using `requests`) and an
 
 ## Conventions worth matching
 
-- Numbered test files (`tests/test_01_client_object.py` ... `test_13_storage_sdk.py`) indicate intended read/run order by subsystem introduction, not strict dependency — follow the numbering convention for new test files.
+- Tests are grouped by area under `tests/` (`client/`, `users/`, `channels/`, `federation/`, `calls/`, `bot/`, `storage/`, `access/`, `admin/`, `decentralized_auth/`, `realtime/`). Put a new test in the folder for the module it covers. There are no `__init__.py` files, so test file names must be unique across folders. `tests/fixtures/` holds shared protocol fixtures.
 - Route endpoint paths and HTTP methods are the contract with the server; don't change an existing `Route` entry without confirming the server-side route actually matches (there is no server code in this repo to check against — check `SDK_ROADMAP.md` or ask).
 - `instance=` is the preferred way to configure `ClientOptions`/`BotOptions` for anything beyond local dev; `host=`/`port=` is legacy/local-dev compatibility, not the primary path for new examples or docs.

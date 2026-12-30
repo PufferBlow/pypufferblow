@@ -123,7 +123,7 @@ class Admin:
         if response.status_code == 400:
             if "already blocked" in response.text.lower():
                 raise IPSecurityError(f"IP {ip} is already blocked")
-            elif "format" in response.text.lower():
+            elif "format" in response.text.lower() or "valid ipv4" in response.text.lower() or "valid ip" in response.text.lower():
                 raise ValueError(f"Invalid IP address format: {ip}")
             raise BadAuthToken("Invalid auth token")
         elif response.status_code == 403:
