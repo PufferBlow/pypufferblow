@@ -17,6 +17,7 @@ from pypufferblow.exceptions import (
     BadAuthToken,
     FileNotFound,
     NotAnAdminOrServerOwner,
+    ServerError,
 )
 from pypufferblow.models.options_model import OptionsModel
 from pypufferblow.models.route_model import Route
@@ -157,6 +158,8 @@ class Storage:
             raise Exception("Cannot delete protected file (avatar/banner in use)")
         if response.status_code == 404:
             raise FileNotFound(f"File not found: {file_url}")
+        if response.status_code >= 400:
+            raise ServerError(f"The instance answered {response.status_code}.")
 
         return response.status_code == 200
 
@@ -176,6 +179,8 @@ class Storage:
             raise BadAuthToken("Invalid auth token")
         if response.status_code == 404:
             raise FileNotFound(f"File not found: {file_url}")
+        if response.status_code >= 400:
+            raise ServerError(f"The instance answered {response.status_code}.")
 
         return response.json().get("file_info", {})
 
@@ -216,8 +221,10 @@ class Storage:
             raise BadAuthToken("Invalid auth token")
         if response.status_code == 403:
             raise NotAnAdminOrServerOwner(forbidden_message)
-        if response.status_code == 500 and failure_message:
-            raise Exception(failure_message)
+        if response.status_code >= 400:
+            # Any other refusal (404, 413, 422, 500...) is a failure too, never an empty success.
+            detail = f"The instance answered {response.status_code}."
+            raise ServerError(f"{failure_message} ({detail})" if failure_message else detail)
 
 
 class StorageOptions(OptionsModel):

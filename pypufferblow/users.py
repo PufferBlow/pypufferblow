@@ -133,6 +133,7 @@ class Users:
         if response.status_code == 409:
             raise UsernameAlreadyExists(f"The provided username '{self.username}' already exists.")
 
+        self._raise_if_failed(response)
         self.user.auth_token = response.json().get("auth_token")
         
         self.is_signed_in = True
@@ -182,6 +183,7 @@ class Users:
         elif response.status_code == 401:
             raise InvalidPassword("The provided password is incorrect.")
         
+        self._raise_if_failed(response)
         self.user.auth_token = response.json().get("auth_token")
         self.is_signed_in = True
         self.user = self.get_user_profile()
@@ -227,6 +229,7 @@ class Users:
         if response.status_code in (400, 404):
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formated")
         
+        self._raise_if_failed(response)
         response_data = response.json()
         profile_data = response_data.get("user_data", response_data)
 
@@ -268,6 +271,7 @@ class Users:
         if response.status_code == 409:
             raise UsernameAlreadyExists(f"The provided username '{self.username}' already exists.") 
 
+        self._raise_if_failed(response)
         self.user.username = new_username
 
     async def update_username_async(self, new_username: str) -> None:
@@ -311,6 +315,7 @@ class Users:
                 f"The supported status values are: {', '.join(USER_STATUS)}"
             )
         
+        self._raise_if_failed(response)
         self.user.status = new_status
 
     async def update_user_status_async(self, new_status: str) -> None:
@@ -348,6 +353,7 @@ class Users:
         
         if response.status_code == 401:
             raise InvalidPassword("The provided password is incorrect.")
+        self._raise_if_failed(response)
 
     async def update_user_password_async(self, old_password: str, new_password: str) -> None:
         await asyncio.to_thread(self.update_user_password, old_password, new_password)
@@ -408,6 +414,7 @@ class Users:
         elif response.status_code == 400:
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formated")
 
+        self._raise_if_failed(response)
         self.user.auth_token = response.json().get("auth_token")
         self.user.auth_token_expire_time = response.json().get("auth_token_expire_time")
 
@@ -442,10 +449,17 @@ class Users:
         if response.status_code in (400, 404):
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formatted")
 
+        self._raise_if_failed(response)
         self.user.about = new_about
 
     async def update_user_about_async(self, new_about: str) -> None:
         await asyncio.to_thread(self.update_user_about, new_about)
+
+    @staticmethod
+    def _raise_if_failed(response) -> None:
+        """Whatever status the cases above did not name is still a failure: never carry on as if it worked."""
+        if response.status_code >= 400:
+            raise ServerError(f"The instance answered {response.status_code}.")
 
     @staticmethod
     def _raise_for_profile_error(response) -> None:
@@ -581,6 +595,7 @@ class Users:
         elif response.status_code == 500:
             raise Exception("Avatar upload failed")
 
+        self._raise_if_failed(response)
         avatar_url = response.json().get("avatar_url")
         self.user.avatar_url = avatar_url
         return avatar_url
@@ -615,6 +630,7 @@ class Users:
         elif response.status_code == 500:
             raise Exception("Banner upload failed")
 
+        self._raise_if_failed(response)
         banner_url = response.json().get("banner_url")
         self.user.banner_url = banner_url
         return banner_url
@@ -642,6 +658,7 @@ class Users:
         if response.status_code == 400:
             raise BadAuthToken(f"The provided auth-token '{self.user.auth_token}' is not correctly formatted")
 
+        self._raise_if_failed(response)
         users = response.json().get("users")
         users = [UserModel().parse_json(data=user) for user in users]
         self.logger.info("Listed %s users on home instance=%s", len(users), self.instance_url)
