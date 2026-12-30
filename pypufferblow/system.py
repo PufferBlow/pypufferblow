@@ -180,7 +180,17 @@ class System:
         Args:
             icon_style: `initials`, `crop`, `bubble` or `school`.
             tone, tone2: `brass`, `coral`, `rose`, `violet`, `sky` or `sage`.
-            banner_pattern: `ripple`, `burst`, `halftone`, `crowd` or `duo`.
+            icon_face: `default`, `happy`, `wink`, `sleepy`, `surprised` or `grumpy`; drawn in place of `icon_style`.
+            banner_pattern: `ripple`, `burst`, `halftone`, `crowd`, `duo`, `bubbles`, `school`, `peek`, `fish`,
+                `rings` or `plain`.
+            banner_fill: `solid` or `gradient` (`tone` running into `tone2` under the pattern).
+            banner_height: `compact`, `regular` or `tall`.
+            banner_focus: `top`, `center` or `bottom`, the part of an uploaded banner kept in view.
+            banner_line: `address`, `members` or `none`, the line under the server's name.
+            name_font: `marcellus`, `barlow` or `condensed`.
+            theme: `mono`, `tinted` or `duo`, how much of the colour the channel list takes.
+
+        Instances from before these options refuse the ones they do not know.
 
         Returns:
             dict: The whole look after the change.
@@ -191,7 +201,19 @@ class System:
             NotAnAdminOrServerOwner: The caller may not change server settings.
             ServerError: The instance refused the value (the message names it).
         """
-        allowed = ("icon_style", "tone", "tone2", "banner_pattern")
+        allowed = (
+            "icon_style",
+            "icon_face",
+            "tone",
+            "tone2",
+            "banner_pattern",
+            "banner_fill",
+            "banner_height",
+            "banner_focus",
+            "banner_line",
+            "name_font",
+            "theme",
+        )
         unknown = sorted(set(look) - set(allowed))
         if not look or unknown:
             raise ValueError(f"Give any of {', '.join(allowed)}" + (f"; not {', '.join(unknown)}" if unknown else ""))
