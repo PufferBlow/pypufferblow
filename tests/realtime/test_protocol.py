@@ -23,8 +23,8 @@ from pypufferblow.protocol import (
 )
 from pypufferblow.websocket import GlobalWebSocket, create_global_websocket
 
-FIXTURES = Path(__file__).parent / "fixtures" / "protocol_v1"
-SERVER_FIXTURES = Path(__file__).resolve().parents[2] / "pufferblow" / "docs" / "protocol" / "v1" / "fixtures"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "protocol_v1"
+SERVER_FIXTURES = Path(__file__).resolve().parents[3] / "pufferblow" / "docs" / "protocol" / "v1" / "fixtures"
 
 
 def load(name: str) -> dict:

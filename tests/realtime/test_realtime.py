@@ -80,8 +80,13 @@ class Server:
 
     async def handler(self, ws) -> None:
         self.connections.append(ws)
-        self.paths.append(ws.request.path)
-        self.offered.append(ws.request.headers.get("Sec-WebSocket-Protocol", ""))
+        # websockets 13+ exposes the handshake as `ws.request`; the 12.x series the SDK pins uses `ws.path`
+        # and `ws.request_headers`. Read whichever this version has.
+        request = getattr(ws, "request", None)
+        path = request.path if request is not None else ws.path
+        headers = request.headers if request is not None else ws.request_headers
+        self.paths.append(path)
+        self.offered.append(headers.get("Sec-WebSocket-Protocol", ""))
         await ws.send(hello(self.hello_epoch))
         async for raw in ws:
             frame = json.loads(raw)
