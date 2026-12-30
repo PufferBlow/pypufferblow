@@ -10,7 +10,6 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyPI](https://img.shields.io/pypi/v/pypufferblow?style=flat-square&color=blue)](https://pypi.org/project/pypufferblow/)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/pypufferblow?style=flat-square)](https://pypi.org/project/pypufferblow/)
-[![CI](https://img.shields.io/github/actions/workflow/status/PufferBlow/pypufferblow/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/PufferBlow/pypufferblow/actions)
 [![GitHub Stars](https://img.shields.io/github/stars/PufferBlow/pypufferblow?style=flat-square&color=yellow)](https://github.com/PufferBlow/pypufferblow/stargazers)
 
 </div>
