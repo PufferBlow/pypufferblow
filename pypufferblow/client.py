@@ -183,6 +183,7 @@ class Client:
             "LIST_USERS_API_ROUTE",
             "UPLOAD_AVATAR_API_ROUTE",
             "UPLOAD_BANNER_API_ROUTE",
+            "UPDATE_APPEARANCE_API_ROUTE",
         )
         
         return self.users
@@ -195,7 +196,7 @@ class Client:
             Channels: The Channels object for managing channels.
         """
         if self.options.user is None:
-            if self.users.user is None:
+            if self.users.user is None or not getattr(self.users.user, "auth_token", None):
                 raise FaildToInitChannels("Failed to initialize the Channels object."
                                         "Make sure the call on the 'Users.sign_in' or 'Users.sign_up' method to create a user model object.")
 
@@ -215,6 +216,12 @@ class Client:
             "LOAD_MESSAGES_API_ROUTE",
             "SEND_MESSAGE_API_ROUTE",
             "MARK_MESSAGE_AS_READ_API_ROUTE",
+            "UPDATE_CHANNEL_API_ROUTE",
+            "CATEGORIES_API_ROUTE",
+            "CATEGORY_ORDER_API_ROUTE",
+            "CATEGORY_API_ROUTE",
+            "PINS_API_ROUTE",
+            "PIN_API_ROUTE",
         )
         self.channels.STORAGE_API_ROUTES = storage_api_routes
         self.channels.STORAGE_UPLOAD_API_ROUTE = storage_api_routes[0]
@@ -308,6 +315,8 @@ class Client:
             "ONLINE_USERS_CHART_API_ROUTE",
             "CHANNEL_CREATION_CHART_API_ROUTE",
             "USER_STATUS_CHART_API_ROUTE",
+            "HEALTH_API_ROUTE",
+            "UPDATE_SERVER_APPEARANCE_API_ROUTE",
         )
         self.system.UPDATE_SERVER_INFO_API_ROUTE = system_api_routes[2]
 

@@ -39,6 +39,7 @@ class WebSocketBase:
         self.reconnect_delay = 1.0  # seconds
         self.running = False
         self.thread = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         #: Speak protocol v1 instead of the legacy frames (see :mod:`pypufferblow.protocol`).
         #: Events are translated back to :class:`WebSocketMessage` so existing callbacks keep working.
         self.protocol = False
@@ -69,8 +70,10 @@ class WebSocketBase:
     def disconnect(self) -> None:
         """Disconnect from WebSocket"""
         self.running = False
-        if self.websocket:
-            asyncio.create_task(self.websocket.close())
+        websocket, loop = self.websocket, self._loop
+        if websocket and loop and loop.is_running():
+            # The socket belongs to the connection thread's loop, so close it from there.
+            asyncio.run_coroutine_threadsafe(websocket.close(), loop)
         if self.thread:
             self.thread.join(timeout=5)
 
@@ -85,6 +88,7 @@ class WebSocketBase:
         """WebSocket connection loop"""
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
+        self._loop = loop
 
         try:
             loop.run_until_complete(self._websocket_loop())
@@ -92,6 +96,7 @@ class WebSocketBase:
             if self.on_error:
                 self.on_error(e)
         finally:
+            self._loop = None
             loop.close()
 
     async def _websocket_loop(self) -> None:
@@ -110,8 +115,9 @@ class WebSocketBase:
                     await self._handle_messages()
 
             except websockets.exceptions.ConnectionClosedError:
-                # Normal disconnection
-                pass
+                # The server closed the connection: wait a moment, then reconnect if still wanted.
+                if self._should_reconnect():
+                    await asyncio.sleep(self.reconnect_delay)
             except Exception as e:
                 if self.on_error:
                     self.on_error(e)
@@ -176,8 +182,11 @@ class WebSocketBase:
 
         message_json = json.dumps(message_data)
 
-        # Send asynchronously
-        asyncio.create_task(self._send(message_json))
+        # The connection lives on its own thread's loop, so hand the send over to it.
+        loop = self._loop
+        if loop is None or not loop.is_running():
+            return False
+        asyncio.run_coroutine_threadsafe(self._send(message_json), loop)
         return True
 
     async def _send(self, message: str) -> None:
