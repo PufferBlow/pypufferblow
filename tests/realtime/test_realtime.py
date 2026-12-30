@@ -392,14 +392,14 @@ def test_subscribe_edit_react_helpers_send_the_right_commands():
             async with server.client() as client:
                 await client.subscribe("c1")
                 await client.edit_message("c1", "m1", "new")
-                await client.add_reaction("c1", "m1", "👍")
-                await client.remove_reaction("c1", "m1", "👍")
+                await client.add_reaction("c1", "m1", ":thumbsup:")
+                await client.remove_reaction("c1", "m1", ":thumbsup:")
                 await client.unsubscribe("c1")
         assert [(c["name"], c["data"]) for c in server.commands] == [
             ("channel.subscribe", {"channel_id": "c1"}),
             ("message.edit", {"channel_id": "c1", "message_id": "m1", "content": "new"}),
-            ("reaction.add", {"channel_id": "c1", "message_id": "m1", "emoji": "👍"}),
-            ("reaction.remove", {"channel_id": "c1", "message_id": "m1", "emoji": "👍"}),
+            ("reaction.add", {"channel_id": "c1", "message_id": "m1", "emoji": ":thumbsup:"}),
+            ("reaction.remove", {"channel_id": "c1", "message_id": "m1", "emoji": ":thumbsup:"}),
             ("channel.unsubscribe", {"channel_id": "c1"}),
         ]
 
