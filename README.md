@@ -143,7 +143,7 @@ ws.connect()
 bot = Bot(BotOptions(..., use_protocol=True), client=client)
 ```
 
-A bot account's token works as `auth_token` for `ProtocolClient`; the server limits it to its owner's privileges and its scopes, and it cannot react to messages yet.
+A bot account's token works as `auth_token` for `ProtocolClient`; the server limits it to its owner's privileges and its scopes. To send files, pass their paths: `create_message(channel_id, text, attachments=["notes.txt"])`.
 
 ### Federation
 
@@ -189,8 +189,7 @@ from pypufferblow import Bot, BotOptions
 
 bot = Bot(BotOptions(
     instance="https://chat.example.org",
-    username="my_bot",
-    password="secret",
+    token="pbb_...",          # a bot account's token
     command_prefix="!",
 ))
 
@@ -200,6 +199,26 @@ def ping(ctx):
 
 bot.run()
 ```
+
+### Bot accounts
+
+The instance owner creates a bot with `POST /api/v1/bots` (`name`, and `scopes` such as `send_messages`); the
+answer shows its token once. Keep it secret.
+
+With a token the bot can:
+
+```python
+message = ctx.reply("working...")                     # also bot.send_message(channel_id, ...)
+bot.edit_message(message.channel_id, message.id, "done")
+bot.delete_message(message.channel_id, message.id)
+ctx.reply("the report", attachments=["report.pdf"])
+```
+
+A token only works over the live connection, so `ctx.users`, `ctx.channels` and `mark_as_read()` are not
+available to such a bot, and it cannot moderate or manage channels. It never runs its handlers for its own
+messages. It hears the channels that existed when it connected.
+
+`BotOptions` also takes `username=` and `password=`; the bot then acts as that person.
 
 ### Lifecycle hooks
 

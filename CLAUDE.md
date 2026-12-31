@@ -19,11 +19,11 @@ poetry run pytest tests/users/test_users_object.py            # run a single tes
 poetry run pytest tests/users/test_users_object.py::test_name # run a single test
 ```
 
-There is no configured linter/formatter (no ruff/flake8/black/mypy config in `pyproject.toml`) and no CI workflow at all: `.github/` only holds `dependabot.yml`. Docs are no longer published automatically.
+There is no configured linter/formatter (no ruff/flake8/black/mypy config in `pyproject.toml`) CI (`.github/workflows/tests.yaml`) runs the tests on pushes to `main`, pull requests and weekly, against the server's `main`. Docs are no longer published automatically.
 
 Docs are built with Sphinx from `docs/` (`docs/conf.py`, `.rst` sources per module under `docs/` and `docs/tests/`). `scripts/docs.py` and `devtools/cond-envs/docs_env.yaml` support the docs build (build them locally).
 
-Tests use `pytest` with `monkeypatch` to stub out `requests.get/post/put/delete` — there is no live server or Docker Compose dependency for running tests. See `tests/conftest.py`.
+Tests use `pytest` with `monkeypatch` to stub out `requests.get/post/put/delete` — there is no live server or Docker Compose dependency for those. See `tests/conftest.py`. The tests in `tests/live/` run a bot against a real server and are skipped unless `PUFFERBLOW_PYTHON` and `PUFFERBLOW_TEST_DATABASE_URI` are set (see `tests/live/conftest.py`). Add one there when the SDK starts relying on something new from the server.
 
 ## Architecture
 

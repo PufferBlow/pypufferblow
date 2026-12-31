@@ -19,10 +19,13 @@ Example:
 __all__ = ["ProtocolClient"]
 
 import asyncio
+import base64
 import inspect
 import logging
+import mimetypes
+import os
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from typing import Any
 
 try:
@@ -50,6 +53,8 @@ EventCallback = Callable[[EventFrame], "Awaitable[None] | None"]
 ResyncCallback = Callable[[str, list[ProtocolMessage]], "Awaitable[None] | None"]
 
 DEFAULT_RESYNC_LIMIT = 50
+#: Seconds to wait for a message with files: the server stores them before it answers.
+UPLOAD_COMMAND_TIMEOUT = 300.0
 _CLOSED = object()
 
 
@@ -63,6 +68,8 @@ class ProtocolClient:
         on_event: Called for every event that has not been seen before (sync or async function).
         on_resync: Called with ``(channel_id, messages)`` after a gap or reconnect, with the
             server's current view of the channel's recent messages.
+        on_connect: Called each time the server has greeted the client, reconnects included.
+        on_disconnect: Called when an established connection ends.
         reconnect: Reconnect with exponential backoff when the socket drops.
         ping_interval: Seconds between application-level pings (they also re-check the token).
     """
@@ -75,6 +82,8 @@ class ProtocolClient:
         command_timeout: float = 15.0,
         on_event: EventCallback | None = None,
         on_resync: ResyncCallback | None = None,
+        on_connect: Callable[[], Any] | None = None,
+        on_disconnect: Callable[[], Any] | None = None,
         reconnect: bool = True,
         ping_interval: float = 30.0,
         max_backoff: float = 30.0,
@@ -87,6 +96,8 @@ class ProtocolClient:
         self.command_timeout = command_timeout
         self.on_event = on_event
         self.on_resync = on_resync
+        self.on_connect = on_connect
+        self.on_disconnect = on_disconnect
         self.reconnect = reconnect
         self.ping_interval = ping_interval
         self.max_backoff = max_backoff
@@ -195,6 +206,7 @@ class ProtocolClient:
         channel_id: str,
         content: str,
         *,
+        attachments: Sequence[str] = (),
         nonce: str | None = None,
         retries: int = 2,
     ) -> ProtocolMessage:
@@ -203,22 +215,53 @@ class ProtocolClient:
         The ``nonce`` is the idempotency key. Retryable failures (a dropped connection, a timeout,
         a rate limit) are retried with the *same* nonce, so a message the server did commit is never
         posted twice. Pass your own nonce to retry across calls.
+
+        ``attachments`` are paths of files to send with the message; ``content`` may then be empty.
         """
-        nonce = nonce or uuid.uuid4().hex
+        data: dict[str, Any] = {"channel_id": channel_id, "content": content, "nonce": nonce or uuid.uuid4().hex}
+        timeout = None
+        if attachments:
+            data["upload_ids"] = [await self.upload_file(path) for path in attachments]
+            timeout = UPLOAD_COMMAND_TIMEOUT
+        result = await self._send_with_retries("message.create", data, retries=retries, timeout=timeout)
+        message = ProtocolMessage.from_view(result.get("message"), channel_id)
+        if message is None:
+            raise ProtocolError("INTERNAL", "The server sent an unreadable message.")
+        return message
+
+    async def upload_file(self, path: str, *, retries: int = 5) -> str:
+        """Send a file to the server, a piece at a time, and return its ``upload_id``.
+
+        Pass the id in ``upload_ids`` of a ``message.create`` within ten minutes, or use
+        ``create_message(..., attachments=[path])``, which does both.
+        """
+        begin = {
+            "name": os.path.basename(path),
+            "content_type": mimetypes.guess_type(path)[0],
+            "size": os.path.getsize(path),
+        }
+        with open(path, "rb") as file:
+            upload = await self._send_with_retries("upload.begin", begin, retries=retries)
+            index = 0
+            while piece := file.read(upload["chunk_size"]):
+                chunk = {"upload_id": upload["upload_id"], "index": index, "data": base64.b64encode(piece).decode()}
+                await self._send_with_retries("upload.chunk", chunk, retries=retries)
+                index += 1
+        return upload["upload_id"]
+
+    async def _send_with_retries(
+        self, name: str, data: dict[str, Any], *, retries: int, timeout: float | None = None
+    ) -> dict[str, Any]:
+        """Like :meth:`send`, trying again after a failure the server or the connection calls retryable."""
         attempt = 0
         while True:
             try:
-                result = await self.send("message.create", {"channel_id": channel_id, "content": content, "nonce": nonce})
-                break
+                return await self.send(name, data, timeout=timeout)
             except ProtocolError as error:
                 if not error.retryable or attempt >= retries:
                     raise
                 attempt += 1
                 await asyncio.sleep(error.retry_after if error.retry_after is not None else min(0.5 * 2**attempt, 5.0))
-        message = ProtocolMessage.from_view(result.get("message"), channel_id)
-        if message is None:
-            raise ProtocolError("INTERNAL", "The server sent an unreadable message.")
-        return message
 
     async def edit_message(self, channel_id: str, message_id: str, content: str) -> dict[str, Any]:
         return await self.send("message.edit", {"channel_id": channel_id, "message_id": message_id, "content": content})
@@ -273,6 +316,8 @@ class ProtocolClient:
                 self._failure = exc
                 logger.debug("protocol connection ended: %s", exc)
             finally:
+                if self._ready.is_set():
+                    self._call(self.on_disconnect)
                 self._socket = None
                 self._ready.clear()
                 if self._pinger is not None:
@@ -308,6 +353,7 @@ class ProtocolClient:
             reconnected = self._hello_seen or epoch_changed
             self._hello_seen = True
             self._ready.set()
+            self._call(self.on_connect)
             if reconnected:
                 for channel_id in list(self.watched):
                     self._schedule_resync(channel_id)

@@ -1,0 +1,58 @@
+name: Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  # The live tests run against the server's main branch, which changes without this repository.
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out the server
+        uses: actions/checkout@v7
+        with:
+          repository: PufferBlow/pufferblow
+          path: .server
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install Poetry
+        run: |
+          curl -sSL https://install.python-poetry.org | python3 -
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+      - name: Install the SDK
+        run: poetry install
+      - name: Install the server in an environment of its own
+        run: |
+          python -m venv "$RUNNER_TEMP/server"
+          "$RUNNER_TEMP/server/bin/pip" install ./.server
+      - name: Run the tests
+        env:
+          PUFFERBLOW_PYTHON: ${{ runner.temp }}/server/bin/python
+          PUFFERBLOW_TEST_DATABASE_URI: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: poetry run pytest -rs
