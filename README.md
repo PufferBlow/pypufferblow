@@ -239,6 +239,32 @@ bot.send_message(channel_id, "see this", reply_to=message_id)
 ctx.message.reply_to_message_id                    # set when the message is itself a reply
 ```
 
+### Slash commands
+
+People pick a slash command from a list instead of typing its syntax. They need a bot token.
+
+```python
+from pypufferblow import UserId
+
+@bot.slash("roll", description="Roll dice")
+def roll(ctx, sides: int = 6):
+    ctx.reply(f"You rolled {random.randint(1, sides)}", private=True)
+
+@bot.slash()
+def greet(ctx, who: UserId):
+    ctx.reply(f"Hello, {ctx.author_name} says hi to user {who}")
+```
+
+The parameters after `ctx` are the options. `str`, `int`, `float`, `bool`, `UserId` and `ChannelId` work, and one with a
+default may be left out. The server checks the values before the bot sees them.
+
+`ctx.reply()` answers everyone with an ordinary message. `private=True` answers only the person who used the command;
+it is not saved. You have 15 minutes to answer. `@bot.cooldown` and `@bot.check` work as for other commands, and the
+bot's `channels` decides where its commands are offered. While the bot is not running, people are told it is offline.
+
+The desktop app does not offer slash commands yet. Another program uses them with
+`ProtocolClient`: `commands.list`, then `command.invoke`.
+
 ### Lifecycle hooks
 
 ```python

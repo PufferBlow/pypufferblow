@@ -28,6 +28,8 @@ class BotSession:
         #: The bot's author id (``bot:<id>``), known once it has sent a message.
         self.author_id: str | None = None
         self.on_message: Callable[[WebSocketMessage], None] | None = None
+        #: Called with the data of each slash command someone uses.
+        self.on_interaction: Callable[[dict], None] | None = None
         self.on_connected: Callable[[], None] | None = None
         self.on_disconnected: Callable[[str], None] | None = None
         self.on_error: Callable[[Exception], None] | None = None
@@ -103,6 +105,24 @@ class BotSession:
     def delete_message(self, channel_id: str, message_id: str) -> None:
         self._run(self._live().delete_message(channel_id, message_id))
 
+    def register_commands(self, commands: list[dict], channels: frozenset[str] | None) -> None:
+        """Tell the server the bot's slash commands, replacing what it had.
+
+        Raises:
+            ProtocolError: The server refused them.
+        """
+        data = {"commands": commands, "channels": sorted(channels) if channels else None}
+        try:
+            self._run(self._live().send("commands.register", data))
+        except ProtocolError as error:
+            # A server from before slash commands: nothing to clear there.
+            if commands or error.code != "UNKNOWN_COMMAND":
+                raise
+
+    def reply_privately(self, interaction_id: str, content: str) -> None:
+        data = {"interaction_id": interaction_id, "content": content}
+        self._run(self._live().send("interaction.reply", data))
+
     # ── internals ──────────────────────────────────────────────
 
     def _start_loop(self, name: str) -> asyncio.AbstractEventLoop:
@@ -140,6 +160,9 @@ class BotSession:
         await self._client.start()
 
     def _on_event(self, frame: EventFrame) -> None:
+        if frame.name == "interaction.created":
+            self._to_handlers(self.on_interaction, frame.data)
+            return
         legacy = event_to_legacy(frame)
         if legacy is not None:
             self._to_handlers(self.on_message, WebSocketMessage().parse_json(legacy))
