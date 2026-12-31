@@ -564,7 +564,13 @@ class Channels:
         result = response.json()
         return result.get("url")
 
-    def send_message(self, channel_id: str, message: str, attachments: list[str] | None = None) -> None:
+    def send_message(
+        self,
+        channel_id: str,
+        message: str,
+        attachments: list[str] | None = None,
+        reply_to_message_id: str | None = None,
+    ) -> None:
         """
         Send a message in a channel with optional attachments.
 
@@ -572,6 +578,7 @@ class Channels:
             channel_id (str): The channel's id.
             message (str): The message to send.
             attachments (list[str], optional): List of file paths to attach to the message.
+            reply_to_message_id (str, optional): The message of this channel that this one replies to.
 
         Returns:
             None.
@@ -604,6 +611,8 @@ class Channels:
             "auth_token": self.user.auth_token,
             "message": message,
         }
+        if reply_to_message_id:
+            data["reply_to_message_id"] = reply_to_message_id
 
         # Prepare multipart form data if attachments are provided
         # One ("attachments", file) entry per file: the server reads a list under that one field name.
@@ -663,8 +672,9 @@ class Channels:
         channel_id: str,
         message: str,
         attachments: list[str] | None = None,
+        reply_to_message_id: str | None = None,
     ) -> None:
-        await asyncio.to_thread(self.send_message, channel_id, message, attachments)
+        await asyncio.to_thread(self.send_message, channel_id, message, attachments, reply_to_message_id)
         
     def mark_message_as_read(self, channel_id: str, message_id: str) -> None:
         """

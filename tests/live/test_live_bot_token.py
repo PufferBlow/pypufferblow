@@ -135,3 +135,94 @@ def test_what_needs_an_account_says_so(bot):
 
     with pytest.raises(RuntimeError, match="username and password"):
         bot.get_channels_api()
+
+
+def test_ctx_reply_is_a_reply_to_the_message(server, channel, bot, listener):
+    @bot.command("ping")
+    def ping(ctx):
+        ctx.reply("pong")
+
+    bot.start()
+    other = _bot(server).start()
+    try:
+        asked = other.send_message(channel, "!ping")
+        assert listener.get(timeout=10).message.reply_to_message_id is None
+        assert listener.get(timeout=10).message.reply_to_message_id == asked.id
+    finally:
+        other.stop()
+
+
+def test_a_bot_with_an_account_replies_too(server, channel, listener):
+    bot = Bot(BotOptions(instance=server.url, username="owner", password="owner-password-1", channels=channel))
+
+    @bot.command("account")
+    def answer(ctx):
+        ctx.reply("here")
+
+    bot.start()
+    other = _bot(server).start()
+    try:
+        assert bot._ready_event.wait(10)
+        asked = other.send_message(channel, "!account")
+        assert listener.get(timeout=10).content == "!account"
+        assert listener.get(timeout=10).message.reply_to_message_id == asked.id
+    finally:
+        other.stop()
+        bot.stop()
+
+
+@pytest.mark.parametrize("chosen", [1, 2, None])
+def test_a_bot_listens_where_it_was_told_to(server, chosen):
+    channels = [server.create_channel() for _ in range(3)]
+    listening = channels if chosen is None else channels[:chosen]
+    bot = Bot(
+        BotOptions(instance=server.url, token=server.create_bot(), channels=None if chosen is None else listening)
+    )
+    heard: queue.Queue = queue.Queue()
+
+    @bot.message()
+    def on_message(ctx):
+        heard.put(ctx.channel_id)
+
+    bot.start()
+    other = _bot(server).start()
+    try:
+        for channel_id in reversed(channels):
+            other.send_message(channel_id, "hello")
+
+        assert {heard.get(timeout=10) for _ in listening} == set(listening)
+        with pytest.raises(queue.Empty):
+            heard.get(timeout=1.5)
+    finally:
+        other.stop()
+        bot.stop()
+
+
+def test_a_bot_hears_a_channel_made_after_it_connected(server, bot):
+    heard: queue.Queue = queue.Queue()
+
+    @bot.message()
+    def on_message(ctx):
+        heard.put(ctx.channel_id)
+
+    bot.start()
+    later = server.create_channel()
+    other = _bot(server).start()
+    try:
+        other.send_message(later, "hello")
+        assert heard.get(timeout=10) == later
+    finally:
+        other.stop()
+
+
+def test_listening_to_a_channel_that_does_not_exist_fails_at_start(server):
+    bot = Bot(BotOptions(instance=server.url, token=server.create_bot(), channels="no-such-channel"))
+
+    with pytest.raises(ValueError, match="no-such-channel"):
+        bot.start()
+
+
+def test_an_empty_list_of_channels_is_refused(server):
+    with pytest.raises(ValueError, match="at least one"):
+        BotOptions(instance=server.url, channels=[])
+

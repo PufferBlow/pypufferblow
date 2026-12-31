@@ -70,8 +70,30 @@ class BotSession:
 
     # ── sending ────────────────────────────────────────────────
 
-    def create_message(self, channel_id: str, content: str, attachments: list[str] | None = None) -> ProtocolMessage:
-        message = self._run(self._live().create_message(channel_id, content, attachments=attachments or ()))
+    def require_channels(self, channel_ids: frozenset[str]) -> None:
+        """Make sure the bot can hear each of these channels.
+
+        Raises:
+            ValueError: One does not exist, or the bot may not see it.
+        """
+        for channel_id in sorted(channel_ids):
+            try:
+                self._run(self._live().subscribe(channel_id))
+            except ProtocolError as error:
+                raise ValueError(f"The bot cannot listen to channel {channel_id}: {error.message}") from None
+
+    def create_message(
+        self,
+        channel_id: str,
+        content: str,
+        attachments: list[str] | None = None,
+        reply_to_message_id: str | None = None,
+    ) -> ProtocolMessage:
+        message = self._run(
+            self._live().create_message(
+                channel_id, content, attachments=attachments or (), reply_to_message_id=reply_to_message_id
+            )
+        )
         self.author_id = message.author_id
         return message
 

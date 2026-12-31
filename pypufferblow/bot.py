@@ -334,6 +334,8 @@ class BotOptions(ClientOptions):
     """
     High-level options for running decorator-based bots.
 
+    ``channels`` is where the bot listens: a channel id, several, or ``None`` for every channel it can see.
+
     Give a bot account's ``token`` (``pbb_...``, made by the instance owner). A ``username`` and
     ``password`` also work, but then the bot acts as that person.
     """
@@ -344,11 +346,17 @@ class BotOptions(ClientOptions):
         command_prefix: str = "!",
         use_protocol: bool = True,
         token: str | None = None,
+        channels: str | Iterable[str] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.command_prefix = command_prefix
         self.token = token
+        if isinstance(channels, str):
+            channels = [channels]
+        self.channels = None if channels is None else frozenset(channels)
+        if self.channels is not None and not self.channels:
+            raise ValueError("channels needs at least one channel id; leave it out to listen everywhere")
         #: Receive events over the command/event protocol (v1); the server no longer speaks the legacy frames.
         self.use_protocol = use_protocol
 
@@ -412,10 +420,15 @@ class BotContext:
         return self.bot.get_channels_api()
 
     def reply(self, content: str, attachments: list[str] | None = None) -> ProtocolMessage | None:
-        """Post in the channel the message came from. A bot with a token gets the sent message back."""
+        """Reply to the message. A bot with a token gets the sent message back.
+
+        To post in the same channel without replying, use ``ctx.send(ctx.channel_id, ...)``.
+        """
         if not self.channel_id:
             raise RuntimeError("Cannot reply without a channel_id on the current context")
-        return self.bot.send_message(self.channel_id, content, attachments=attachments)
+        return self.bot.send_message(
+            self.channel_id, content, attachments=attachments, reply_to=self.message.message_id
+        )
 
     async def reply_async(
         self,
@@ -424,7 +437,9 @@ class BotContext:
     ) -> ProtocolMessage | None:
         if not self.channel_id:
             raise RuntimeError("Cannot reply without a channel_id on the current context")
-        return await self.bot.send_message_async(self.channel_id, content, attachments=attachments)
+        return await self.bot.send_message_async(
+            self.channel_id, content, attachments=attachments, reply_to=self.message.message_id
+        )
 
     def send(
         self,
@@ -897,7 +912,11 @@ class Bot:
         self.websocket.on_message = self.process_websocket_message
         try:
             self.websocket.connect()
+            if self.options.channels and isinstance(self.websocket, BotSession):
+                self.websocket.require_channels(self.options.channels)
         except Exception:
+            if self.websocket is not None:
+                self.websocket.disconnect()
             self._running = False
             self.websocket = None
             raise
@@ -971,6 +990,9 @@ class Bot:
         await self.stop_async()
 
     def process_websocket_message(self, message: WebSocketMessage) -> None:
+        listening = getattr(self.options, "channels", None)
+        if listening is not None and message.channel_id and message.channel_id not in listening:
+            return
         event_name = (message.type or "message").lower()
         self.logger.debug(
             "Received websocket event=%s channel_id=%s author=%s",
@@ -1045,14 +1067,20 @@ class Bot:
         content: str,
         *,
         attachments: list[str] | None = None,
+        reply_to: str | None = None,
     ) -> ProtocolMessage | None:
-        """Post a message, with files given as paths. A bot with a token gets the sent message back."""
+        """Post a message, with files given as paths; ``reply_to`` is the id of a message it replies to.
+
+        A bot with a token gets the sent message back.
+        """
         if self.options.token:
-            return self._token_session().create_message(channel_id, content, attachments)
+            return self._token_session().create_message(channel_id, content, attachments, reply_to)
         channels_api = self.get_channels_api()
         if channels_api is None:
             raise RuntimeError("Client does not expose a channels API")
-        channels_api.send_message(channel_id=channel_id, message=content, attachments=attachments)
+        channels_api.send_message(
+            channel_id=channel_id, message=content, attachments=attachments, reply_to_message_id=reply_to
+        )
 
     async def send_message_async(
         self,
@@ -1060,12 +1088,14 @@ class Bot:
         content: str,
         *,
         attachments: list[str] | None = None,
+        reply_to: str | None = None,
     ) -> ProtocolMessage | None:
         return await asyncio.to_thread(
             self.send_message,
             channel_id,
             content,
             attachments=attachments,
+            reply_to=reply_to,
         )
 
     def edit_message(self, channel_id: str, message_id: str, content: str) -> None:

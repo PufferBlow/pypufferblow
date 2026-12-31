@@ -34,7 +34,7 @@ class FakeChannels:
         self.sent_messages: list[dict] = []
         self.read_receipts: list[dict] = []
 
-    def send_message(self, channel_id: str, message: str, attachments=None) -> None:
+    def send_message(self, channel_id: str, message: str, attachments=None, reply_to_message_id=None) -> None:
         self.sent_messages.append(
             {
                 "channel_id": channel_id,
