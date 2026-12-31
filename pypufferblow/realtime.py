@@ -207,6 +207,7 @@ class ProtocolClient:
         content: str,
         *,
         attachments: Sequence[str] = (),
+        reply_to_message_id: str | None = None,
         nonce: str | None = None,
         retries: int = 2,
     ) -> ProtocolMessage:
@@ -216,9 +217,12 @@ class ProtocolClient:
         a rate limit) are retried with the *same* nonce, so a message the server did commit is never
         posted twice. Pass your own nonce to retry across calls.
 
+        ``reply_to_message_id`` makes it a reply to that message of the same channel.
         ``attachments`` are paths of files to send with the message; ``content`` may then be empty.
         """
         data: dict[str, Any] = {"channel_id": channel_id, "content": content, "nonce": nonce or uuid.uuid4().hex}
+        if reply_to_message_id:
+            data["reply_to_message_id"] = reply_to_message_id
         timeout = None
         if attachments:
             data["upload_ids"] = [await self.upload_file(path) for path in attachments]

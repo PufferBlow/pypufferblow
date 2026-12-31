@@ -28,6 +28,8 @@ class BotSession:
         #: The bot's author id (``bot:<id>``), known once it has sent a message.
         self.author_id: str | None = None
         self.on_message: Callable[[WebSocketMessage], None] | None = None
+        #: Called with the data of each slash command someone uses.
+        self.on_interaction: Callable[[dict], None] | None = None
         self.on_connected: Callable[[], None] | None = None
         self.on_disconnected: Callable[[str], None] | None = None
         self.on_error: Callable[[Exception], None] | None = None
@@ -70,8 +72,30 @@ class BotSession:
 
     # ── sending ────────────────────────────────────────────────
 
-    def create_message(self, channel_id: str, content: str, attachments: list[str] | None = None) -> ProtocolMessage:
-        message = self._run(self._live().create_message(channel_id, content, attachments=attachments or ()))
+    def require_channels(self, channel_ids: frozenset[str]) -> None:
+        """Make sure the bot can hear each of these channels.
+
+        Raises:
+            ValueError: One does not exist, or the bot may not see it.
+        """
+        for channel_id in sorted(channel_ids):
+            try:
+                self._run(self._live().subscribe(channel_id))
+            except ProtocolError as error:
+                raise ValueError(f"The bot cannot listen to channel {channel_id}: {error.message}") from None
+
+    def create_message(
+        self,
+        channel_id: str,
+        content: str,
+        attachments: list[str] | None = None,
+        reply_to_message_id: str | None = None,
+    ) -> ProtocolMessage:
+        message = self._run(
+            self._live().create_message(
+                channel_id, content, attachments=attachments or (), reply_to_message_id=reply_to_message_id
+            )
+        )
         self.author_id = message.author_id
         return message
 
@@ -80,6 +104,24 @@ class BotSession:
 
     def delete_message(self, channel_id: str, message_id: str) -> None:
         self._run(self._live().delete_message(channel_id, message_id))
+
+    def register_commands(self, commands: list[dict], channels: frozenset[str] | None) -> None:
+        """Tell the server the bot's slash commands, replacing what it had.
+
+        Raises:
+            ProtocolError: The server refused them.
+        """
+        data = {"commands": commands, "channels": sorted(channels) if channels else None}
+        try:
+            self._run(self._live().send("commands.register", data))
+        except ProtocolError as error:
+            # A server from before slash commands: nothing to clear there.
+            if commands or error.code != "UNKNOWN_COMMAND":
+                raise
+
+    def reply_privately(self, interaction_id: str, content: str) -> None:
+        data = {"interaction_id": interaction_id, "content": content}
+        self._run(self._live().send("interaction.reply", data))
 
     # ── internals ──────────────────────────────────────────────
 
@@ -118,6 +160,9 @@ class BotSession:
         await self._client.start()
 
     def _on_event(self, frame: EventFrame) -> None:
+        if frame.name == "interaction.created":
+            self._to_handlers(self.on_interaction, frame.data)
+            return
         legacy = event_to_legacy(frame)
         if legacy is not None:
             self._to_handlers(self.on_message, WebSocketMessage().parse_json(legacy))

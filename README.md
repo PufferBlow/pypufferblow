@@ -216,9 +216,55 @@ ctx.reply("the report", attachments=["report.pdf"])
 
 A token only works over the live connection, so `ctx.users`, `ctx.channels` and `mark_as_read()` are not
 available to such a bot, and it cannot moderate or manage channels. It never runs its handlers for its own
-messages. It hears the channels that existed when it connected.
+messages.
 
 `BotOptions` also takes `username=` and `password=`; the bot then acts as that person.
+
+### Channels and replies
+
+A bot listens to every channel it can see, new ones included. To narrow that, name one channel or several by id:
+
+```python
+BotOptions(..., channels="<channel id>")
+BotOptions(..., channels=["<channel id>", "<another>"])
+```
+
+This decides what the bot hears; it can still post elsewhere. With a token, naming a channel that does not exist
+or that the bot may not see fails at start.
+
+```python
+ctx.reply("pong")                                  # a reply to the message
+ctx.send(ctx.channel_id, "hello all")              # a plain message
+bot.send_message(channel_id, "see this", reply_to=message_id)
+ctx.message.reply_to_message_id                    # set when the message is itself a reply
+```
+
+### Slash commands
+
+People pick a slash command from a list instead of typing its syntax. They need a bot token.
+
+```python
+from pypufferblow import UserId
+
+@bot.slash("roll", description="Roll dice")
+def roll(ctx, sides: int = 6):
+    ctx.reply(f"You rolled {random.randint(1, sides)}", private=True)
+
+@bot.slash()
+def greet(ctx, who: UserId):
+    ctx.reply(f"Hello, {ctx.author_name} says hi to user {who}")
+```
+
+The parameters after `ctx` are the options. `str`, `int`, `float`, `bool`, `UserId` and `ChannelId` work, and one with a
+default may be left out. The server checks the values before the bot sees them.
+
+`ctx.reply()` answers everyone with an ordinary message. `private=True` answers only the person who used the command;
+the server keeps it, encrypted, so they still find it later. You have 15 minutes to answer. `@bot.cooldown` and `@bot.check` work as for other commands, and the
+bot's `channels` decides where its commands are offered. While the bot is not running, people are told it is offline.
+
+The desktop app does not offer slash commands yet. Another program uses them with
+`ProtocolClient`: `commands.list`, then `command.invoke`, and `interaction.replies` for the private answers they have had
+in a channel.
 
 ### Lifecycle hooks
 

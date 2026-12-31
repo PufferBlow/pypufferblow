@@ -305,6 +305,7 @@ def event_to_legacy(frame: EventFrame) -> dict[str, Any] | None:
             "message": message.content,
             "sent_at": message.created_at,
             "attachments": message.attachments,
+            "reply_to_message_id": (data.get("reply_to") or {}).get("message_id"),
         }
     if frame.name == "message.updated":
         return {

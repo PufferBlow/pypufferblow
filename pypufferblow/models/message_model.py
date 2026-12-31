@@ -20,6 +20,8 @@ class WebSocketMessage:
     hashed_message: str | None = None
     sent_at: str | None = None
     attachments: list[str] | None = None
+    #: The message this one replies to, if it is a reply.
+    reply_to_message_id: str | None = None
     # Legacy fields for backward compatibility
     user_id: str | None = None
     avatar: str | None = None

@@ -39,6 +39,7 @@ from pypufferblow.client import Client, ClientOptions
 from pypufferblow.logging_utils import get_sdk_logger
 from pypufferblow.models.message_model import WebSocketMessage
 from pypufferblow.protocol import ProtocolMessage
+from pypufferblow.slash import slash_options
 
 
 Handler = Callable[..., Any]
@@ -67,6 +68,15 @@ class CommandRegistration:
     usage: str | None = None
     hidden: bool = False
     case_sensitive: bool = False
+    cooldown: tuple[int, float, str] | None = None
+
+
+@dataclass(slots=True)
+class SlashRegistration:
+    name: str
+    handler: Handler
+    description: str
+    options: list[dict[str, Any]]
     cooldown: tuple[int, float, str] | None = None
 
 
@@ -334,6 +344,8 @@ class BotOptions(ClientOptions):
     """
     High-level options for running decorator-based bots.
 
+    ``channels`` is where the bot listens: a channel id, several, or ``None`` for every channel it can see.
+
     Give a bot account's ``token`` (``pbb_...``, made by the instance owner). A ``username`` and
     ``password`` also work, but then the bot acts as that person.
     """
@@ -344,11 +356,17 @@ class BotOptions(ClientOptions):
         command_prefix: str = "!",
         use_protocol: bool = True,
         token: str | None = None,
+        channels: str | Iterable[str] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.command_prefix = command_prefix
         self.token = token
+        if isinstance(channels, str):
+            channels = [channels]
+        self.channels = None if channels is None else frozenset(channels)
+        if self.channels is not None and not self.channels:
+            raise ValueError("channels needs at least one channel id; leave it out to listen everywhere")
         #: Receive events over the command/event protocol (v1); the server no longer speaks the legacy frames.
         self.use_protocol = use_protocol
 
@@ -369,6 +387,7 @@ class BotContext:
         command_name: str | None = None,
         args: tuple[str, ...] = (),
         lifecycle_event: str | None = None,
+        interaction_id: str | None = None,
     ) -> None:
         self.bot = bot
         self.event_name = event_name
@@ -378,6 +397,8 @@ class BotContext:
         self.command_name = command_name
         self.args = args
         self.lifecycle_event = lifecycle_event
+        #: Set when someone used a slash command.
+        self.interaction_id = interaction_id
 
     @property
     def channel_id(self) -> str | None:
@@ -411,20 +432,36 @@ class BotContext:
     def channels(self):
         return self.bot.get_channels_api()
 
-    def reply(self, content: str, attachments: list[str] | None = None) -> ProtocolMessage | None:
-        """Post in the channel the message came from. A bot with a token gets the sent message back."""
+    def reply(
+        self, content: str, attachments: list[str] | None = None, *, private: bool = False
+    ) -> ProtocolMessage | None:
+        """Reply to the message, or answer the slash command. A bot with a token gets the sent message back.
+
+        ``private=True``, for slash commands only, shows the answer to the person who used it and nobody else;
+        it is not a channel message, so it returns nothing. To post in the same channel without replying, use
+        ``ctx.send(ctx.channel_id, ...)``.
+        """
+        if private:
+            if self.interaction_id is None:
+                raise RuntimeError("Only the answer to a slash command can be private")
+            if attachments:
+                raise ValueError("A private answer cannot carry files")
+            self.bot._token_session().reply_privately(self.interaction_id, content)
+            return None
         if not self.channel_id:
             raise RuntimeError("Cannot reply without a channel_id on the current context")
-        return self.bot.send_message(self.channel_id, content, attachments=attachments)
+        return self.bot.send_message(
+            self.channel_id, content, attachments=attachments, reply_to=self.message.message_id
+        )
 
     async def reply_async(
         self,
         content: str,
         attachments: list[str] | None = None,
+        *,
+        private: bool = False,
     ) -> ProtocolMessage | None:
-        if not self.channel_id:
-            raise RuntimeError("Cannot reply without a channel_id on the current context")
-        return await self.bot.send_message_async(self.channel_id, content, attachments=attachments)
+        return await asyncio.to_thread(self.reply, content, attachments, private=private)
 
     def send(
         self,
@@ -476,6 +513,7 @@ class Bot:
         self._conditional_event_handlers: list[ConditionalEventRegistration] = []
         self._message_handlers: list[MessageRegistration] = []
         self._commands: list[CommandRegistration] = []
+        self._slash_commands: dict[str, SlashRegistration] = {}
         self._before_command_handlers: list[Handler] = []
         self._after_command_handlers: list[Handler] = []
         self._global_checks: list[Predicate] = []
@@ -513,6 +551,25 @@ class Bot:
                     once=once,
                 )
             )
+            return handler
+
+        return decorator
+
+    def slash(self, name: str | None = None, *, description: str = "") -> Callable[[Handler], Handler]:
+        """A slash command, which people pick from a list. Needs a bot token.
+
+        The handler's parameters after ``ctx`` are the options (see :mod:`pypufferblow.slash`), and
+        ``ctx.reply()`` answers. ``@bot.cooldown`` and ``@bot.check`` work as for other commands.
+        """
+
+        def decorator(handler: Handler) -> Handler:
+            registration = SlashRegistration(
+                name=name or handler.__name__,
+                handler=handler,
+                description=description,
+                options=slash_options(handler),
+            )
+            self._slash_commands[registration.name] = registration
             return handler
 
         return decorator
@@ -895,9 +952,27 @@ class Bot:
             lambda error: self._dispatch_lifecycle_event("error", error=error)
         )
         self.websocket.on_message = self.process_websocket_message
+        if isinstance(self.websocket, BotSession):
+            self.websocket.on_interaction = self.process_interaction
+        elif self._slash_commands:
+            self._running = False
+            self.websocket = None
+            raise RuntimeError("Slash commands need a bot token")
         try:
             self.websocket.connect()
+            if isinstance(self.websocket, BotSession):
+                if self.options.channels:
+                    self.websocket.require_channels(self.options.channels)
+                self.websocket.register_commands(
+                    [
+                        {"name": c.name, "description": c.description, "options": c.options}
+                        for c in self._slash_commands.values()
+                    ],
+                    self.options.channels,
+                )
         except Exception:
+            if self.websocket is not None:
+                self.websocket.disconnect()
             self._running = False
             self.websocket = None
             raise
@@ -971,6 +1046,9 @@ class Bot:
         await self.stop_async()
 
     def process_websocket_message(self, message: WebSocketMessage) -> None:
+        listening = getattr(self.options, "channels", None)
+        if listening is not None and message.channel_id and message.channel_id not in listening:
+            return
         event_name = (message.type or "message").lower()
         self.logger.debug(
             "Received websocket event=%s channel_id=%s author=%s",
@@ -1045,14 +1123,20 @@ class Bot:
         content: str,
         *,
         attachments: list[str] | None = None,
+        reply_to: str | None = None,
     ) -> ProtocolMessage | None:
-        """Post a message, with files given as paths. A bot with a token gets the sent message back."""
+        """Post a message, with files given as paths; ``reply_to`` is the id of a message it replies to.
+
+        A bot with a token gets the sent message back.
+        """
         if self.options.token:
-            return self._token_session().create_message(channel_id, content, attachments)
+            return self._token_session().create_message(channel_id, content, attachments, reply_to)
         channels_api = self.get_channels_api()
         if channels_api is None:
             raise RuntimeError("Client does not expose a channels API")
-        channels_api.send_message(channel_id=channel_id, message=content, attachments=attachments)
+        channels_api.send_message(
+            channel_id=channel_id, message=content, attachments=attachments, reply_to_message_id=reply_to
+        )
 
     async def send_message_async(
         self,
@@ -1060,12 +1144,14 @@ class Bot:
         content: str,
         *,
         attachments: list[str] | None = None,
+        reply_to: str | None = None,
     ) -> ProtocolMessage | None:
         return await asyncio.to_thread(
             self.send_message,
             channel_id,
             content,
             attachments=attachments,
+            reply_to=reply_to,
         )
 
     def edit_message(self, channel_id: str, message_id: str, content: str) -> None:
@@ -1216,12 +1302,45 @@ class Bot:
             self._handle_handler_error(error, source_event="command")
             return
 
-        self._dispatch_event("command", command_context)
+        self._run_command(registration.handler, command_context, bound_args)
+
+    def process_interaction(self, data: dict) -> None:
+        """Run the slash command someone used."""
+        registration = self._slash_commands.get(data.get("command"))
+        if registration is None:
+            return
+        message = WebSocketMessage(
+            type="interaction",
+            channel_id=data["channel_id"],
+            sender_user_id=data["user_id"],
+            username=data["username"],
+            message=f"/{registration.name}",
+        )
+        context = BotContext(
+            bot=self,
+            event_name="command",
+            message=message,
+            command_name=registration.name,
+            interaction_id=data["interaction_id"],
+        )
+        try:
+            self._apply_cooldown(registration, context)
+            self._run_command_checks(registration.handler, context)
+        except Exception as error:
+            self._handle_handler_error(error, source_event="command")
+            return
+        self._run_command(registration.handler, context, [context], data["options"])
+
+    def _run_command(
+        self, handler: Handler, context: BotContext, args: list, options: dict[str, Any] | None = None
+    ) -> None:
+        """Run a command's handler between the hooks, reporting what fails."""
+        self._dispatch_event("command", context)
 
         command_error: Exception | None = None
         for hook in self._before_command_handlers:
             try:
-                self._invoke_handler(hook, command_context)
+                self._invoke_handler(hook, context)
             except Exception as error:
                 command_error = error
                 self._handle_handler_error(error, source_event="command")
@@ -1229,16 +1348,16 @@ class Bot:
 
         if command_error is None:
             try:
-                self._invoke_handler(registration.handler, *bound_args)
+                self._invoke_handler(handler, *args, **(options or {}))
             except Exception as error:
                 command_error = error
                 self._handle_handler_error(error, source_event="command")
 
         if command_error is not None:
-            command_context.error = command_error
+            context.error = command_error
 
         for hook in self._after_command_handlers:
-            self._safe_invoke_handler(hook, command_context, source_event="command")
+            self._safe_invoke_handler(hook, context, source_event="command")
 
     def _format_command_summary(self, registration: CommandRegistration) -> str:
         prefix = registration.prefix or self.options.command_prefix
@@ -1555,8 +1674,8 @@ class Bot:
 
         self._dispatch_lifecycle_event("error", error=error)
 
-    def _invoke_handler(self, handler: Handler, *args: Any) -> None:
-        result = handler(*args)
+    def _invoke_handler(self, handler: Handler, *args: Any, **kwargs: Any) -> None:
+        result = handler(*args, **kwargs)
         if inspect.isawaitable(result):
             try:
                 loop = asyncio.get_running_loop()
