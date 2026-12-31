@@ -34,9 +34,11 @@ from dataclasses import dataclass
 from types import UnionType
 from typing import Any, Callable, Iterable, Union, get_args, get_origin, get_type_hints
 
+from pypufferblow.bot_session import BotSession
 from pypufferblow.client import Client, ClientOptions
 from pypufferblow.logging_utils import get_sdk_logger
 from pypufferblow.models.message_model import WebSocketMessage
+from pypufferblow.protocol import ProtocolMessage
 
 
 Handler = Callable[..., Any]
@@ -331,6 +333,9 @@ class LoopTask:
 class BotOptions(ClientOptions):
     """
     High-level options for running decorator-based bots.
+
+    Give a bot account's ``token`` (``pbb_...``, made by the instance owner). A ``username`` and
+    ``password`` also work, but then the bot acts as that person.
     """
 
     def __init__(
@@ -338,10 +343,12 @@ class BotOptions(ClientOptions):
         *,
         command_prefix: str = "!",
         use_protocol: bool = True,
+        token: str | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.command_prefix = command_prefix
+        self.token = token
         #: Receive events over the command/event protocol (v1); the server no longer speaks the legacy frames.
         self.use_protocol = use_protocol
 
@@ -404,35 +411,36 @@ class BotContext:
     def channels(self):
         return self.bot.get_channels_api()
 
-    def reply(self, content: str, attachments: list[str] | None = None) -> None:
+    def reply(self, content: str, attachments: list[str] | None = None) -> ProtocolMessage | None:
+        """Post in the channel the message came from. A bot with a token gets the sent message back."""
         if not self.channel_id:
             raise RuntimeError("Cannot reply without a channel_id on the current context")
-        self.bot.send_message(self.channel_id, content, attachments=attachments)
+        return self.bot.send_message(self.channel_id, content, attachments=attachments)
 
     async def reply_async(
         self,
         content: str,
         attachments: list[str] | None = None,
-    ) -> None:
+    ) -> ProtocolMessage | None:
         if not self.channel_id:
             raise RuntimeError("Cannot reply without a channel_id on the current context")
-        await self.bot.send_message_async(self.channel_id, content, attachments=attachments)
+        return await self.bot.send_message_async(self.channel_id, content, attachments=attachments)
 
     def send(
         self,
         channel_id: str,
         content: str,
         attachments: list[str] | None = None,
-    ) -> None:
-        self.bot.send_message(channel_id, content, attachments=attachments)
+    ) -> ProtocolMessage | None:
+        return self.bot.send_message(channel_id, content, attachments=attachments)
 
     async def send_async(
         self,
         channel_id: str,
         content: str,
         attachments: list[str] | None = None,
-    ) -> None:
-        await self.bot.send_message_async(channel_id, content, attachments=attachments)
+    ) -> ProtocolMessage | None:
+        return await self.bot.send_message_async(channel_id, content, attachments=attachments)
 
     def mark_as_read(self) -> None:
         if not self.message or not self.channel_id or not self.message.message_id:
@@ -792,15 +800,28 @@ class Bot:
 
         return decorator
 
+    def _require_account(self, what: str) -> None:
+        if self.options.token:
+            raise RuntimeError(f"{what} needs a username and password: a bot token only works over the live connection")
+
+    def _token_session(self) -> BotSession:
+        if not isinstance(self.websocket, BotSession):
+            raise RuntimeError("This needs a running bot that signed in with a bot token")
+        return self.websocket
+
     def get_users_api(self):
+        self._require_account("The users API")
         users_api = getattr(self.client, "users", None)
         return users_api() if callable(users_api) else users_api
 
     def get_channels_api(self):
+        self._require_account("The channels API")
         channels_api = getattr(self.client, "channels", None)
         return channels_api() if callable(channels_api) else channels_api
 
     def get_global_websocket(self):
+        if self.options.token:
+            return BotSession(self.options.token, self.options.instance_url)
         websocket_api = getattr(self.client, "websocket", None)
         if not callable(websocket_api):
             return websocket_api
@@ -849,11 +870,15 @@ class Bot:
     ) -> Bot:
         self.logger.info(
             "Starting bot user=%s instance=%s channel_scope=%s",
-            self.options.username,
+            self.options.username or "(bot token)",
             self.options.instance_url,
             channel_id or "global",
         )
-        self.authenticate(sign_up=sign_up)
+        if self.options.token:
+            if sign_up:
+                raise ValueError("A bot with a token has no account to sign up")
+        else:
+            self.authenticate(sign_up=sign_up)
         self._running = True
         self._dispatch_lifecycle_event("startup")
 
@@ -870,7 +895,12 @@ class Bot:
             lambda error: self._dispatch_lifecycle_event("error", error=error)
         )
         self.websocket.on_message = self.process_websocket_message
-        self.websocket.connect()
+        try:
+            self.websocket.connect()
+        except Exception:
+            self._running = False
+            self.websocket = None
+            raise
         self._start_autoloops()
         self._dispatch_lifecycle_event("started")
         return self
@@ -914,7 +944,7 @@ class Bot:
                 await self.stop_async()
 
     def stop(self) -> None:
-        self.logger.info("Stopping bot user=%s", self.options.username)
+        self.logger.info("Stopping bot user=%s", self.options.username or "(bot token)")
         self._running = False
         self._ready = False
         self._ready_event.clear()
@@ -952,9 +982,15 @@ class Bot:
 
         self._dispatch_event(event_name, context)
 
-        if event_name == "message":
+        if event_name == "message" and not self._is_own_message(context):
             self._dispatch_message_handlers(context)
             self._dispatch_command_handlers(context)
+
+    def _is_own_message(self, context: BotContext) -> bool:
+        """A bot with a token never answers itself. (The server acknowledges a message before it
+        announces it, so the bot knows its own id by the time its message arrives.)"""
+        own_id = getattr(self.websocket, "author_id", None)
+        return own_id is not None and context.author_id == own_id
 
     async def wait_for(
         self,
@@ -1009,7 +1045,10 @@ class Bot:
         content: str,
         *,
         attachments: list[str] | None = None,
-    ) -> None:
+    ) -> ProtocolMessage | None:
+        """Post a message, with files given as paths. A bot with a token gets the sent message back."""
+        if self.options.token:
+            return self._token_session().create_message(channel_id, content, attachments)
         channels_api = self.get_channels_api()
         if channels_api is None:
             raise RuntimeError("Client does not expose a channels API")
@@ -1021,13 +1060,27 @@ class Bot:
         content: str,
         *,
         attachments: list[str] | None = None,
-    ) -> None:
-        await asyncio.to_thread(
+    ) -> ProtocolMessage | None:
+        return await asyncio.to_thread(
             self.send_message,
             channel_id,
             content,
             attachments=attachments,
         )
+
+    def edit_message(self, channel_id: str, message_id: str, content: str) -> None:
+        """Change a message the bot sent. Needs a bot token."""
+        self._token_session().edit_message(channel_id, message_id, content)
+
+    async def edit_message_async(self, channel_id: str, message_id: str, content: str) -> None:
+        await asyncio.to_thread(self.edit_message, channel_id, message_id, content)
+
+    def delete_message(self, channel_id: str, message_id: str) -> None:
+        """Delete a message the bot sent. Needs a bot token."""
+        self._token_session().delete_message(channel_id, message_id)
+
+    async def delete_message_async(self, channel_id: str, message_id: str) -> None:
+        await asyncio.to_thread(self.delete_message, channel_id, message_id)
 
     def mark_message_as_read(self, channel_id: str, message_id: str) -> None:
         channels_api = self.get_channels_api()
@@ -1083,7 +1136,9 @@ class Bot:
         for registration in self._message_handlers:
             if registration.channel_id and registration.channel_id != context.channel_id:
                 continue
-            if registration.ignore_bots and context.author_name == self.options.username:
+            if registration.ignore_bots and (
+                context.author_name == self.options.username or (context.author_id or "").startswith("bot:")
+            ):
                 continue
             if registration.startswith and not context.content.startswith(registration.startswith):
                 continue
