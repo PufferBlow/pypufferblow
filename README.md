@@ -259,11 +259,12 @@ The parameters after `ctx` are the options. `str`, `int`, `float`, `bool`, `User
 default may be left out. The server checks the values before the bot sees them.
 
 `ctx.reply()` answers everyone with an ordinary message. `private=True` answers only the person who used the command;
-it is not saved. You have 15 minutes to answer. `@bot.cooldown` and `@bot.check` work as for other commands, and the
+the server keeps it, encrypted, so they still find it later. You have 15 minutes to answer. `@bot.cooldown` and `@bot.check` work as for other commands, and the
 bot's `channels` decides where its commands are offered. While the bot is not running, people are told it is offline.
 
 The desktop app does not offer slash commands yet. Another program uses them with
-`ProtocolClient`: `commands.list`, then `command.invoke`.
+`ProtocolClient`: `commands.list`, then `command.invoke`, and `interaction.replies` for the private answers they have had
+in a channel.
 
 ### Lifecycle hooks
 

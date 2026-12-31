@@ -94,6 +94,21 @@ def test_a_private_answer(server, channel, bot):
     assert Person(server).use(channel, "add", {"a": 2}) == "owner: 3"
 
 
+def test_a_private_answer_can_be_read_later(server, channel, bot):
+    @bot.slash()
+    def secret(ctx):
+        ctx.reply("17", private=True)
+
+    bot.start()
+    person = Person(server)
+    person.use(channel, "secret")
+
+    async def saved(client, events):
+        return (await client.send("interaction.replies", {"channel_id": channel}))["replies"]
+
+    assert [(r["command"], r["content"]) for r in person.run(saved)] == [("secret", "17")]
+
+
 def test_an_async_handler_can_answer_for_everyone(server, channel, bot):
     heard: queue.Queue = queue.Queue()
 

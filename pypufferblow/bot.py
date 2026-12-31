@@ -438,7 +438,7 @@ class BotContext:
         """Reply to the message, or answer the slash command. A bot with a token gets the sent message back.
 
         ``private=True``, for slash commands only, shows the answer to the person who used it and nobody else;
-        it is not saved, so it returns nothing. To post in the same channel without replying, use
+        it is not a channel message, so it returns nothing. To post in the same channel without replying, use
         ``ctx.send(ctx.channel_id, ...)``.
         """
         if private:
