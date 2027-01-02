@@ -155,6 +155,32 @@ federation.send_direct_message(peer="alice@other-instance.org", message="hi")
 messages = federation.load_direct_messages(peer="alice@other-instance.org")
 ```
 
+### Encrypted direct messages
+
+Direct messages and the files in them are end-to-end encrypted when the other person's app supports it, whether they are on your instance or another one.
+
+```python
+client = Client(ClientOptions(instance="https://chat.example.org", username="tides", password="...", keys_dir="./keys"))
+client.users.sign_in()
+federation = client.federation()
+federation.register_device()    # when the program first starts: earlier messages can't be read
+
+sent = federation.send_direct_message("alice", "Low tide at 14:10", files=["tides.pdf"])
+sent["encrypted"]               # False if alice's app can't read encrypted messages yet
+
+for message in federation.load_direct_messages("alice")["messages"]:
+    if message.get("encryption") == "open":
+        print(message["message"], [federation.download_file(f) for f in message["files"]])
+```
+
+- **Keep `keys_dir` between runs, and keep it private** (default `~/.pufferblow/sdk-keys`). It holds the keys that open your messages. Without it each run is a new device, and an account can have ten.
+- To someone who has no keys, the message goes out unencrypted and the log says so. Pass `encrypt=True` to send it encrypted or not at all. Someone who had keys before is never written to unencrypted unless you pass `encrypt=False`.
+- `encryption` is `"unverified"` when it can't be shown that the person wrote the message. Don't act on those.
+- `federation.safety_number("alice")` gives the digits her app shows too. If they are the same, no one is in between.
+- Files are sent as they are. Unlike the app, the SDK does not take the place or camera out of a picture.
+
+This is for accounts that sign in. A bot with a token works in channels and has no direct messages.
+
 ### System
 
 ```python

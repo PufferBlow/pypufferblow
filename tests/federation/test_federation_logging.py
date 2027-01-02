@@ -15,12 +15,14 @@ class FakeResponse:
         return self._payload
 
 
-def test_federation_verbose_logging_emits_readable_follow_and_dm_messages(monkeypatch, caplog) -> None:
+def test_federation_verbose_logging_emits_readable_follow_and_dm_messages(monkeypatch, caplog, tmp_path) -> None:
     federation = Federation(
         FederationOptions(
             instance="https://chat.example.org",
             auth_token="token-123",
             verbose=True,
+            user_id="u1",
+            keys_dir=tmp_path,
         )
     )
     follow_url = federation.FOLLOW_REMOTE_API_ROUTE.api_route
@@ -37,6 +39,10 @@ def test_federation_verbose_logging_emits_readable_follow_and_dm_messages(monkey
     def fake_get(url, params=None, **kwargs):
         if url == load_dm_url:
             return FakeResponse(200, {"messages": [{"message_id": "dm-1"}]})
+        if url.endswith("/dms/keys"):  # a server from before encrypted messages
+            return FakeResponse(404)
+        if url.endswith("/server-info"):
+            return FakeResponse(200, {"server_info": {}})
         raise AssertionError(f"Unhandled GET request: {url}")
 
     import pypufferblow.federation as federation_module

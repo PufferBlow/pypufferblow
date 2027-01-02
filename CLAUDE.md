@@ -43,6 +43,10 @@ Tests use `pytest` with `monkeypatch` to stub out `requests.get/post/put/delete`
 
 Nearly every network-calling method has a sync version (using `requests`) and an `..._async` sibling. The async version is almost always a thin wrapper: `async def X_async(self): return await asyncio.to_thread(self.X)`. When adding a new SDK method, follow this pattern rather than writing a separate async implementation — only deviate here if streaming/websocket behavior requires true async (see `websocket.py`, which uses the `websockets` library directly for `GlobalWebSocket`).
 
+### Encrypted direct messages
+
+`encryption.py` is the format (the server's `docs/developer/encrypted-messages.md`, the client's `src/features/dms/crypto/`); `federation.py` decides whom to encrypt for. Change all three repos together. `tests/fixtures/encrypted_message.json` was made by the client's code. Never send to someone who had keys without encryption unless the caller passed `encrypt=False`.
+
 ### Exceptions map to server failure modes
 
 `pypufferblow/exceptions.py` defines one plain `Exception` subclass per server-side failure (`UsernameNotFound`, `InvalidPassword`, `BadAuthToken`, `ChannelNotFound`, `MessageIsTooLong`, etc.), each raised by inspecting HTTP status codes/response bodies in the relevant module (`users.py`, `channels.py`, ...). New server error cases should get a new exception class here rather than leaking raw `requests` exceptions or generic `Exception`s (the handful of generic `raise Exception(...)` calls in `client.py` for "not signed in" are the existing exception).

@@ -36,7 +36,7 @@ Notable gaps relative to the server:
 | Role + privilege management| ✅      | ❌ missing  |
 | Webhooks / RPC bridges     | ⚠️ none | n/a         |
 | Rate-limit (`Retry-After`) | ✅      | ⚠️ no global handler |
-| Local DM channels          | ✅      | ❌ missing (federated DMs and 1:1 call signalling exist) |
+| Direct messages            | ✅      | ⚠️ send and load, end-to-end encrypted, to people here and elsewhere (`client.federation()`); no conversation list, edits, deletes or live events |
 
 The rest of this doc lays out a sequenced plan for closing the
 gaps in priority order.
@@ -50,6 +50,12 @@ gaps in priority order.
 account (`join_server`, `check_join_request`, `leave_server`), each with an `_async` twin. Refusals raise
 `InviteInvalid`, `InviteRequired`, `JoinPending`, `JoinDenied` or `JoinRefused`. Also `kick_member` / `reinstate_member` (staff remove someone; the account stays) and, on `client.users`, `delete_account()` (your own, with your password). Not covered: setting a server's join
 mode (it is in the server settings), and the realtime `join_request.created` / `join_request.decided` events.
+
+### Done: encrypted direct messages (`client.federation()`)
+
+`pypufferblow/encryption.py` and `federation.py`: `send_direct_message(files=…, encrypt=…)`, `load_direct_messages`,
+`download_file`, `register_device` and `safety_number`, each with an `_async` twin. The format is the server's
+`docs/developer/encrypted-messages.md`.
 
 ## Tier 1 — must land next release
 
@@ -294,31 +300,11 @@ class Voice:
 **Estimated effort**: 2–3 days for the HTTP wrapper + tests.
 Excludes any actual audio plumbing.
 
-### 7. Local DMs (non-federated)
+### 7. The rest of direct messages
 
-**Why it matters.** Federated DMs are already wrapped, but
-**local** DM channels (a user-to-user channel on the same
-instance) aren't. Most bot DM workflows want this — "DM me my
-weekly summary."
-
-**Server endpoints**:
-
-- `POST /api/v1/users/{user_id}/dm`                  — open or fetch the DM channel
-- `GET  /api/v1/users/dms`                           — list active DM channels
-- `POST /api/v1/channels/{dm_channel_id}/send_message` — same as channel send
-
-**SDK proposal**:
-
-```python
-class Users:
-    async def dm_channel(self, user_id: str) -> ChannelModel: ...
-    async def list_dms(self) -> list[ChannelModel]: ...
-
-# Convenience:
-await user.dm("Hello!")    # opens the channel if needed, then sends
-```
-
-**Estimated effort**: half a day.
+Sending and reading work for people on the same server and on others. Still missing: the list of conversations,
+editing, deleting, reactions, read marks, disappearing messages and live events for new ones. Anything that carries
+text has to go through `encryption.py`.
 
 ### 8. Global rate-limit handler
 

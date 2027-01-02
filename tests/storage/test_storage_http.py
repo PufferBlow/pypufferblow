@@ -49,7 +49,8 @@ def test_upload_sends_the_file_token_and_directory(sdk, picture):
     state["reply"] = Reply(201, {"url": "/storage/abc"})
 
     assert storage.upload_file(picture, directory="avatars") == "/storage/abc"
-    assert calls[0]["data"] == {"auth_token": "secret-token", "directory": "avatars"}
+    assert calls[0]["data"] == {"directory": "avatars"}
+    assert calls[0]["params"] == {"auth_token": "secret-token"}
     assert calls[0]["url"] == BASE + "/api/v1/storage/upload"
 
 

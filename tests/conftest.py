@@ -178,7 +178,7 @@ class MockSDKBackend:
             return MockResponse(200, {"channels": list(self.channels)})
 
         if path.endswith("/api/v1/storage/upload"):
-            auth_username = self._authenticate((data or {}).get("auth_token"))
+            auth_username = self._authenticate((kwargs.get("params") or {}).get("auth_token"))
             if auth_username is None:
                 return MockResponse(400, {"detail": "bad auth token"})
 

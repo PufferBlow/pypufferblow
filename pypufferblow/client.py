@@ -504,6 +504,8 @@ class Client:
         options = FederationOptions(
             instance=self.instance_url,
             auth_token=self.users.user.auth_token,
+            user_id=self.users.user.user_id,
+            keys_dir=self.options.keys_dir,
         )
         self.federation = Federation(options)
         federation_api_routes = self._build_routes(federation_routes)
@@ -521,6 +523,7 @@ class Client:
         ) = federation_api_routes[1:8]
         self.federation.SEND_DIRECT_MESSAGE_API_ROUTE = direct_message_api_routes[0]
         self.federation.LOAD_DIRECT_MESSAGES_API_ROUTE = direct_message_api_routes[1]
+        self.federation.DIRECT_MESSAGE_KEYS_API_ROUTE = direct_message_api_routes[2]
         return self.federation
 
 class ClientOptions(OptionsModel):
@@ -531,10 +534,15 @@ class ClientOptions(OptionsModel):
     deployments. `host` and `port` remain available for compatibility.
     """
     
-    def __init__(self, user: UserModel | None = None, **kwargs):
-        """Initialize the instance."""
+    def __init__(self, user: UserModel | None = None, keys_dir: str | None = None, **kwargs):
+        """
+        Args:
+            keys_dir: The folder for the private keys that open encrypted direct messages
+                (default ``~/.pufferblow/sdk-keys``). Keep it between runs.
+        """
         super().__init__(**kwargs)
         self.user = user
+        self.keys_dir = keys_dir
         
     def to_users_options(self) -> UsersOptions:
         """

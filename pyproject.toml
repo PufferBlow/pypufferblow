@@ -17,6 +17,7 @@ sphinx-autobuild = ">=2024.10.3,<2026.0.0"
 rich = ">=13.9.4,<16.0.0"
 typer = ">=0.15.2,<0.31.0"
 pytest = ">=8.3.5,<10.0.0"
+cryptography = ">=45,<60"
 
 
 [build-system]

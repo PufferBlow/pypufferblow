@@ -9,5 +9,6 @@ Welcome to pypufferblow's documentation!
    users
    channels
    realtime
+   encryption
    tests/tests
    exceptions
