@@ -131,15 +131,15 @@ def test_what_cannot_be_read_or_trusted_says_so(instance, sdk):
     }
 
 
-def test_someone_without_keys_is_written_to_in_the_open_unless_told_otherwise(instance, sdk, caplog):
+def test_someone_without_keys_is_written_to_in_the_open_only_when_allowed(instance, sdk, caplog):
     instance.theirs = []
     fed = sdk()
-    assert fed.send_direct_message("ben", "hi")["encrypted"] is False
+    with pytest.raises(EncryptionUnavailable, match="encrypt=None"):
+        fed.send_direct_message("ben", "hi")
+    assert instance.sent == []
+    assert fed.send_direct_message("ben", "hi", encrypt=None)["encrypted"] is False
     assert instance.sent[0]["message"] == "hi"
     assert "not end-to-end encrypted" in caplog.text
-    with pytest.raises(EncryptionUnavailable):
-        fed.send_direct_message("ben", "hi", encrypt=True)
-    assert len(instance.sent) == 1
 
 
 @pytest.mark.parametrize("change", [{"theirs": []}, {"keys_status": 404}, {"keys_status": 502}])
@@ -148,7 +148,7 @@ def test_someone_who_had_keys_is_never_written_to_in_the_open(instance, sdk, cha
     for name, value in change.items():
         setattr(instance, name, value)
     with pytest.raises(EncryptionUnavailable):
-        sdk().send_direct_message("ben", "a secret")
+        sdk().send_direct_message("ben", "a secret", encrypt=None)
     assert len(instance.sent) == 1
 
 

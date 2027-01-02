@@ -45,7 +45,7 @@ Nearly every network-calling method has a sync version (using `requests`) and an
 
 ### Encrypted direct messages
 
-`encryption.py` is the format (the server's `docs/developer/encrypted-messages.md`, the client's `src/features/dms/crypto/`); `federation.py` decides whom to encrypt for. Change all three repos together. `tests/fixtures/encrypted_message.json` was made by the client's code. Never send to someone who had keys without encryption unless the caller passed `encrypt=False`.
+`encryption.py` is the format (the server's `docs/developer/encrypted-messages.md`, the client's `src/features/dms/crypto/`); `federation.py` decides whom to encrypt for. Change all three repos together. `tests/fixtures/encrypted_message.json` was made by the client's code. Never send without encryption unless the caller passed `encrypt=None` (only to someone who never had keys) or `encrypt=False`.
 
 ### Exceptions map to server failure modes
 
