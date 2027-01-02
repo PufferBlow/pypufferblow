@@ -420,7 +420,7 @@ A four-release plan that keeps each release useful on its own:
 | Release | Includes |
 |---------|----------|
 | 0.x+1   | Tier 1 — reactions, LQIP plumbing, search, moderation |
-| 0.x+2   | Tier 2 — roles + privileges, voice signaling, local DMs, rate-limit retry |
+| 0.x+2   | Tier 2 — roles + privileges, voice signaling, the rest of DMs, rate-limit retry |
 | 0.x+3   | Tier 3 — typed events, pagination helpers, wait_for sugar, outbound webhooks |
 | 0.x+4   | Bot framework split into a package; sync-shim consideration |
 

@@ -61,7 +61,7 @@ Nearly every network-calling method has a sync version (using `requests`) and an
 
 ### Where the SDK is behind the server
 
-`SDK_ROADMAP.md` tracks known gaps between the Pufferblow server's API surface and what this SDK exposes (reactions, LQIP media helpers, search, voice, moderation, roles, local DMs, global rate-limit handling). Check it before assuming a feature is unsupported vs. simply not yet requested, and update it when closing a gap.
+`SDK_ROADMAP.md` tracks known gaps between the Pufferblow server's API surface and what this SDK exposes (reactions, LQIP media helpers, search, voice, moderation, roles, the rest of DMs, global rate-limit handling). Check it before assuming a feature is unsupported vs. simply not yet requested, and update it when closing a gap.
 
 ## Conventions worth matching
 
