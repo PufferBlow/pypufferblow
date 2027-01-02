@@ -52,7 +52,7 @@ def test_federation_verbose_logging_emits_readable_follow_and_dm_messages(monkey
     caplog.set_level(logging.DEBUG, logger="pypufferblow")
 
     federation.follow_remote_account("alice@example.net")
-    federation.send_direct_message("alice@example.net", "hello there")
+    federation.send_direct_message("alice@example.net", "hello there", encrypt=None)
     federation.load_direct_messages("alice@example.net")
 
     log_messages = [record.getMessage() for record in caplog.records if record.name.startswith("pypufferblow")]

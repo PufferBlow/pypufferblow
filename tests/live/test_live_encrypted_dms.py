@@ -45,10 +45,10 @@ def test_two_people_write_to_each_other(server, people, tmp_path):
     assert stored.ok and "see the tides" not in stored.text and "tides.txt" not in stored.text
 
 
-def test_someone_without_keys_gets_it_in_the_open(people, tmp_path):
+def test_someone_without_keys_gets_it_in_the_open_when_allowed(people, tmp_path):
     ada, ben = people
     (tmp_path / "tides.txt").write_text("low 14:10")
-    assert ada.federation.send_direct_message(ben.username, "hi", files=[tmp_path / "tides.txt"])["encrypted"] is False
+    assert ada.federation.send_direct_message(ben.username, "hi", files=[tmp_path / "tides.txt"], encrypt=None)["encrypted"] is False
     [message] = ada.federation.load_direct_messages(ben.username)["messages"]
     assert message["message"] == "hi" and "encryption" not in message
 
