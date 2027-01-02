@@ -151,13 +151,13 @@ A bot account's token works as `auth_token` for `ProtocolClient`; the server lim
 federation = client.federation()
 
 federation.follow_remote_account("alice@other-instance.org")
-federation.send_direct_message(peer="alice@other-instance.org", message="hi")
+federation.send_direct_message(peer="alice@other-instance.org", message="hi")    # encrypted, or refused: see below
 messages = federation.load_direct_messages(peer="alice@other-instance.org")
 ```
 
 ### Encrypted direct messages
 
-Direct messages and the files in them are end-to-end encrypted when the other person's app supports it, whether they are on your instance or another one.
+Direct messages and the files in them are end-to-end encrypted, whether the other person is on your instance or another one.
 
 ```python
 client = Client(ClientOptions(instance="https://chat.example.org", username="tides", password="...", keys_dir="./keys"))
@@ -165,8 +165,7 @@ client.users.sign_in()
 federation = client.federation()
 federation.register_device()    # when the program first starts: earlier messages can't be read
 
-sent = federation.send_direct_message("alice", "Low tide at 14:10", files=["tides.pdf"])
-sent["encrypted"]               # False if alice's app can't read encrypted messages yet
+federation.send_direct_message("alice", "Low tide at 14:10", files=["tides.pdf"])
 
 for message in federation.load_direct_messages("alice")["messages"]:
     if message.get("encryption") == "open":
@@ -174,7 +173,7 @@ for message in federation.load_direct_messages("alice")["messages"]:
 ```
 
 - **Keep `keys_dir` between runs, and keep it private** (default `~/.pufferblow/sdk-keys`). It holds the keys that open your messages. Without it each run is a new device, and an account can have ten.
-- To someone who has no keys, the message goes out unencrypted and the log says so. Pass `encrypt=True` to send it encrypted or not at all. Someone who had keys before is never written to unencrypted unless you pass `encrypt=False`.
+- To someone who has no keys yet, nothing is sent and `EncryptionUnavailable` is raised. Pass `encrypt=None` to send it unencrypted to them, with a warning in the log; the result's `encrypted` says which it was. Someone who had keys before is still never written to unencrypted. Only `encrypt=False` does that.
 - `encryption` is `"unverified"` when it can't be shown that the person wrote the message. Don't act on those.
 - `federation.safety_number("alice")` gives the digits her app shows too. If they are the same, no one is in between.
 - Files are sent as they are. Unlike the app, the SDK does not take the place or camera out of a picture.

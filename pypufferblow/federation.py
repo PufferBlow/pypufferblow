@@ -201,23 +201,22 @@ class Federation:
         attachments: list[str] | None = None,
         *,
         files: list[str | Path] | None = None,
-        encrypt: bool | None = None,
+        encrypt: bool | None = True,
     ) -> dict:
         """
         Send a direct message to a local user or remote ActivityPub handle
         through the home instance.
 
-        It is end-to-end encrypted when the other person's app can read that. The result's ``encrypted`` says
-        whether it was.
+        It is end-to-end encrypted, and not sent when it can't be, unless ``encrypt`` allows that. The result's
+        ``encrypted`` says whether it was.
 
         Args:
             files: Paths of files to send. They are encrypted too, but sent as they are: unlike the app, this does
                 not take the place or camera out of a picture.
             attachments: Addresses of files that are already on the instance. The instance can read those, so they
                 can't go in an encrypted message.
-            encrypt: True to send it encrypted or not at all, False to send it unencrypted. By default it is
-                encrypted when it can be. To someone who never had keys it then goes out unencrypted, with a warning
-                in the log.
+            encrypt: True, the default, to send it encrypted or not at all. None to also send it, unencrypted and
+                with a warning in the log, to someone who never had keys. False to send it unencrypted to anyone.
 
         Raises:
             EncryptionUnavailable: It should be encrypted and can't be. Nothing was sent.
@@ -262,7 +261,7 @@ class Federation:
         attachments: list[str] | None = None,
         *,
         files: list[str | Path] | None = None,
-        encrypt: bool | None = None,
+        encrypt: bool | None = True,
     ) -> dict:
         return await asyncio.to_thread(
             self.send_direct_message,
@@ -462,7 +461,7 @@ class Federation:
             if store.theirs.get(store.conversations.get(peer, "")):
                 raise EncryptionUnavailable(f"{peer} had devices that read encrypted messages before, and now none are listed.")
             if required:
-                raise EncryptionUnavailable(f"{peer} can't read encrypted messages yet." if devices else "The instance doesn't carry encrypted messages yet.")
+                raise EncryptionUnavailable(f"{peer} can't read encrypted messages yet. Pass encrypt=None to send it unencrypted." if devices else "The instance doesn't carry encrypted messages yet. Pass encrypt=None to send it unencrypted.")
             self.logger.warning("The direct message to %s is not end-to-end encrypted: %s", peer, "they have no keys yet" if devices else "the instance is too old")
             return None
         if not devices.lists(self._key_store().device):
