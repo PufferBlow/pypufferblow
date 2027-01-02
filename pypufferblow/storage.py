@@ -91,9 +91,10 @@ class Storage:
         try:
             with open(file_path, "rb") as file:
                 files = {"file": (file.name, file)}
-                data = {"auth_token": self.auth_token, "directory": directory}
+                data = {"directory": directory}
                 response = requests.post(
                     self.UPLOAD_API_ROUTE.api_route,
+                    params={"auth_token": self.auth_token},  # the instance takes it in the address here
                     files=files,
                     data=data,
                 )

@@ -1,0 +1,51 @@
+{
+  "about": "Made by the client's src/features/dms/crypto, for a throwaway device made by this SDK.",
+  "device": {
+    "identity": "bDi57YsH8z__EdhUPN6vYJbrctD3_z96MD0DA1bl-8M",
+    "encryption": "RxBh0wWJsLH9t2SDV5mtqFyBE5vHFFSOgkTXd85nkrg"
+  },
+  "sender": {
+    "key_id": "916cdd06c8a5c4a246d8f4f20695d580",
+    "public_key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "PfpYVPwujdhhVUTNpqAIjtp8KBiMJhdZJW-MbIdk4U8",
+      "y": "qQbbrcbuOX73xpKmayNll3smuAn0T2axqhhJz3YSbxw"
+    },
+    "encryption_key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "I1N6pvY5wW0ukLzx1AJqditJVX662RblbrOFUwF-Zq8",
+      "y": "a51YlBM8JpHDiA1Gcf9q_KpR_LGg81zQd4Lc2wowZp0"
+    },
+    "encryption_signature": "4FmumXNtYm60_gt5XklunRjmsyoDOdOCRzg_TOq7NmLRZpe3Y2ZsS_2CzbFcjDmbtTyeDQFpkyDhGDdJjSyknA"
+  },
+  "message": {
+    "v": 1,
+    "conversation": "dm-1",
+    "from": "916cdd06c8a5c4a246d8f4f20695d580",
+    "ephemeral": {
+      "x": "W2qT7PQv6p7lgbZCQTAp7qXWxLFuo8n4NmlSGV7cIjw",
+      "y": "x1UParqJLEg5hZJZCYj_ABOElfKbKrKEt0aEMrVvd6A"
+    },
+    "keys": {
+      "eca1921354dc5ecef80a44a5c5998639": "iUEc8ji0wqIJa1wQy693QmqYnyiy2fHzqUJ7zetBuhgudgHPZ7ypYQtOA3siCE6u",
+      "916cdd06c8a5c4a246d8f4f20695d580": "28xtD759gSbOfldmY5xSRwWaQSXNoHLoGodinez9K6ywZCTZt82ydcGQKcj-7yrF"
+    },
+    "iv": "h-CgpAdm1yulIGBe",
+    "body": "DNygUXueTzXUNIw_qJgW7e8998NnsCXld6J3qdxRMnLEy8ZxYKPRPqyiC-n3oRAAeQYuIFu7eLknf4B0p3RO6U3RNmbmF58xw-nq--Co3UFLZRukIf6EPLc6zcbBFeDBvezbkvI2qPw-Edk_TAMNtBnA8wBxJuzW9XtHmv7RuKR0QpYtdUPJ4eRgsqZkCSVS1aTBCprj9MXSsjs-z79S3C9ZB-V4IQC8n9lkV4PI4DjzSTkqWOPxqP6_gJEP9GZw8K0MTZY3B4y5cNv2B8Oeud8HcfR_s5GYmXVGnVTEjM-KMp-NCqIHr6ZLHvpeMQSoDmZIae-gY2g0G_98MfSMUi9U_cxyxfOUh2ic6eshaIE",
+    "signature": "keRhQkHoEaEvSkoX1vuiRsP-9J0v67Z1EZmI3f48aKm_5dHdxCtd_3nkFZmwc0Un4tooVuyvgSke5vitfe0jwA"
+  },
+  "file": "aCra1lVz4Vgh0Rg7JBys5lMWnO/eJKVbnznvrw==",
+  "safety_number": {
+    "conversation": "dm-1",
+    "mine": [
+      "a",
+      "b"
+    ],
+    "theirs": [
+      "c"
+    ],
+    "number": "40537 68054 76381 80698 91930 46030 67234 95635 68347 31698 40607 37378"
+  }
+}

@@ -173,3 +173,11 @@ class JoinDenied(Exception):
 class JoinRefused(Exception):
     """Raised when the server being joined refused the join (its federation policy, or a home it could not trust)."""
 
+
+
+class EncryptionUnavailable(Exception):
+    """Raised when a direct message can't be end-to-end encrypted the way it should be. Nothing was sent."""
+
+
+class DeviceNotListed(EncryptionUnavailable):
+    """Raised when this device isn't on the account's list: it was removed, or the account has ten devices already."""

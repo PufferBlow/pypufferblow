@@ -136,4 +136,5 @@ direct_messages_base_route = f"{base_route}/dms"
 direct_messages_routes: list[Route] = [
     Route(f"{direct_messages_base_route}/send", methods=["POST"]),
     Route(f"{direct_messages_base_route}/messages", methods=["GET"]),
+    Route(f"{direct_messages_base_route}/keys", methods=["GET"]),
 ]
